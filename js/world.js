@@ -1,19 +1,11 @@
-// Escena 3D: la cancha, los bugs, Tito (plano, en 2D) y las partículas.
+// Escena 3D: el tablero, los obstáculos, Tito (plano, en 2D) y las partículas. El tema pone modelos, colores y escenario.
 (function (root) {
 'use strict';
-const T = root.TITO, { X, Z, LINE, WALL_X, WALL_TOP } = T, { geo, merge, rbox, M, S0, CY } = T.models, INK = '#23193A';
+const T = root.TITO, { X, Z, LINE, WALL_X, WALL_TOP } = T, { geo, merge, rbox, M, S0, CY } = T.models, kit = T.models, INK = '#23193A';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt)), rand = (a, b) => a + Math.random() * (b - a);
 // navegadores algo viejos no traen roundRect
 const CP = root.CanvasRenderingContext2D && root.CanvasRenderingContext2D.prototype;
 if (CP && !CP.roundRect) CP.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
-// Un color dominante por día
-const PAL = [
-  { floor: '#FF8F66', alt: '#FF9A72', rail: '#E8694A', out: '#F27F58', bug: '#5A2C8C', num: '#ffffff', paint: '#ffffff', sun: '#FFF0DC', amb: .62, dir: .62 },
-  { floor: '#33479E', alt: '#3A4FA9', rail: '#24337C', out: '#2B3C8B', bug: '#FF6B57', num: '#ffffff', paint: '#9FB2FF', sun: '#DCE4FF', amb: .66, dir: .5 },
-  { floor: '#6A44A8', alt: '#734CB2', rail: '#4C2D80', out: '#5B3896', bug: '#FF9F43', num: '#23193A', paint: '#D3B8FF', sun: '#F0E2FF', amb: .66, dir: .5 },
-  { floor: '#4FB3D6', alt: '#5CBCDD', rail: '#2C86AB', out: '#419FC2', bug: '#E8433F', num: '#ffffff', paint: '#ffffff', sun: '#FFFFFF', amb: .64, dir: .6 },
-  { floor: '#F2647C', alt: '#F56F86', rail: '#C73F5C', out: '#E3566F', bug: '#2F2459', num: '#ffffff', paint: '#ffffff', sun: '#FFEBDD', amb: .62, dir: .62 }
-];
 class World {
   constructor(canvas, opts) {
     this.R = new THREE.WebGLRenderer(Object.assign({ canvas, antialias: true, powerPreference: 'high-performance' }, opts || {}));
@@ -25,16 +17,15 @@ class World {
     Object.assign(d.shadow.camera, { left: -6, right: 6, top: 8.6, bottom: -8.6, near: 2, far: 26 }); s.add(d, d.target);
     this.mat = c => new THREE.MeshLambertMaterial({ color: c || '#fff' });
     this.vmat = () => new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.mFloor = new THREE.MeshLambertMaterial({ color: '#fff' }); this.mRail = this.mat(); this.mOut = this.mat();
+    this.mFloor = new THREE.MeshLambertMaterial({ color: '#fff' }); this.mOut = this.mat();
     this.build(); this.views = new Map(); this.bodies = new Map(); this.fx();
   }
   add(g, m, x, y, z, cast) { const o = new THREE.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = cast !== false; o.receiveShadow = true; this.scene.add(o); return o; }
   build() {
-    const cc = document.createElement('canvas'); cc.width = 7 * 16; cc.height = 13 * 16; this.floorC = cc; this.floorT = new THREE.CanvasTexture(cc); this.floorT.encoding = THREE.sRGBEncoding; this.floorT.magFilter = THREE.NearestFilter; this.floorT.minFilter = THREE.LinearFilter; this.floorT.generateMipmaps = false;
+    const cc = document.createElement('canvas'); cc.width = 7 * 64; cc.height = 13 * 64; this.floorC = cc; this.floorT = new THREE.CanvasTexture(cc); this.floorT.encoding = THREE.sRGBEncoding; this.floorT.minFilter = THREE.LinearFilter; this.floorT.generateMipmaps = false;
     const f = this.add(new THREE.PlaneGeometry(7, 13), this.mFloor, 0, 0, -.1, false); f.rotation.x = -Math.PI / 2; this.mFloor.map = this.floorT;
     const o = this.add(new THREE.PlaneGeometry(80, 80), this.mOut, 0, -.02, 0, false); o.rotation.x = -Math.PI / 2;
-    for (const s of [-1, 1]) this.add(rbox(.34, .42, 13.4, .12), this.mRail, s * (WALL_X + .18), 0, -.1);
-    this.wall = this.add(rbox(7.7, 1.0, .42, .14), this.mRail, 0, 0, WALL_TOP - .24);
+    this.walls = this.add(new THREE.BufferGeometry(), this.vmat(), 0, 0, 0); this.walls.frustumCulled = false; // barandas, pared y adornos del tema
     // letrero en la pared
     const sc = this.signC = document.createElement('canvas'); sc.width = 640; sc.height = 150; this.signT = new THREE.CanvasTexture(sc); this.signT.encoding = THREE.sRGBEncoding;
     this.sign = new THREE.Group(); this.sign.position.set(0, 1.42, WALL_TOP - .3); this.sign.rotation.x = -.62; this.scene.add(this.sign);
@@ -43,13 +34,13 @@ class World {
     // letras pintadas en el piso
     const pc = this.paintC = document.createElement('canvas'); pc.width = pc.height = 768; this.paintT = new THREE.CanvasTexture(pc); this.paintM = new THREE.MeshBasicMaterial({ map: this.paintT, transparent: true, depthWrite: false, opacity: 0 });
     this.paint = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), this.paintM); this.paint.rotation.x = -Math.PI / 2; this.paint.position.set(0, .012, -1.2); this.paint.renderOrder = 1; this.scene.add(this.paint); this.paintTo = 0;
-    // producción: tres servidores
-    this.servers = [0, 1, 2].map(i => {
+    // las tres cosas que se cuidan, con cara
+    this.guards = [0, 1, 2].map(i => {
       const g = new THREE.Group(); g.position.set((i - 1) * 2.3, 0, 6.35); this.scene.add(g);
-      const m = new THREE.Mesh(rbox(2.1, .62, .98, .16), this.mat('#F6F3FB')); m.castShadow = m.receiveShadow = true; g.add(m);
+      const m = new THREE.Mesh(new THREE.BufferGeometry(), this.vmat()); m.castShadow = m.receiveShadow = true; g.add(m);
       const c = document.createElement('canvas'); c.width = 384; c.height = 160; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, .75), new THREE.MeshBasicMaterial({ map: t, transparent: true })); p.rotation.x = -Math.PI / 2; p.position.y = .632; g.add(p);
-      return { g, m, c, t, on: null, hop: 0, face: '' };
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true })); g.add(p);
+      return { g, m, p, c, t, hop: 0, face: '' };
     });
     // cable elástico que lanza a Tito
     this.cable = [0, 1].map(() => this.add(CY, this.mat('#ffffff'), 0, .3, LINE)); this.cz = 0; this.cv = 0;
@@ -58,9 +49,9 @@ class World {
     this.tex = {}; this.tito = this.paper(1.62, 1.81, .5); this.tito2 = this.paper(1.3, 1.3, 0); this.tito2.visible = false;
     this.tv = { x: 0, z: LINE, y: 0, sq: 1, sv: 0, pose: 'idle', rot: 0, spin: 0, scale: 1, hop: 0 };
     // patitos
-    this.ducks = new THREE.InstancedMesh(geo('d'), this.vmat(), 48); this.ducks.castShadow = true; this.ducks.frustumCulled = false; this.scene.add(this.ducks); this.flock = []; this.dm = new THREE.Object3D();
-    // botón rojo de la portada
-    const b = this.btn = new THREE.Group(); b.add(new THREE.Mesh(merge([[rbox(2.0, .34, 2.0, .3), '#FFFFFF', M()], [CY, INK, M(0, .36, 0, .8, .06, .8)]]), this.vmat())); this.btnCap = new THREE.Mesh(merge([[CY, '#E32B3A', M(0, .16, 0, .68, .32, .68)], [T.models.S, '#F0404C', M(0, .3, 0, .68, .16, .68)]]), this.vmat()); this.btnCap.position.y = .36; b.add(this.btnCap); b.traverse(o => { o.castShadow = o.receiveShadow = true; }); this.scene.add(b); b.visible = false;
+    this.ducks = new THREE.InstancedMesh(new THREE.BufferGeometry(), this.vmat(), 48); this.ducks.castShadow = true; this.ducks.frustumCulled = false; this.scene.add(this.ducks); this.flock = []; this.dm = new THREE.Object3D();
+    // lo que Tito aprieta en la portada
+    const b = this.btn = new THREE.Group(); this.btnBase = new THREE.Mesh(new THREE.BufferGeometry(), this.vmat()); this.btnCap = new THREE.Mesh(new THREE.BufferGeometry(), this.vmat()); b.add(this.btnBase, this.btnCap); b.traverse(o => { o.castShadow = o.receiveShadow = true; }); this.scene.add(b); b.visible = false;
     // línea de puntería
     const dg = new THREE.CircleGeometry(1, 14); dg.rotateX(-Math.PI / 2); this.dots = new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .95, depthWrite: false }), 60); this.dots.frustumCulled = false; this.dots.renderOrder = 3; this.scene.add(this.dots); this.dots.count = 0;
     const rg = new THREE.RingGeometry(.86, 1, 36); rg.rotateX(-Math.PI / 2); this.aimRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false })); this.aimRing.renderOrder = 3; this.aimRing.visible = false; this.scene.add(this.aimRing); this.ringG = rg;
@@ -68,7 +59,24 @@ class World {
   paper(w, h, pivot) { // figura de papel que mira a la cámara
     const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ transparent: false, alphaTest: .5, side: THREE.DoubleSide })); m.position.y = h * pivot - .04; m.castShadow = true; g.add(m); g.mesh = m; g.rotation.x = -.72; this.scene.add(g); return g;
   }
-  titoTex(pose, v) { const k = pose + v; if (!this.tex[k]) { const t = new THREE.CanvasTexture(T.art.tito(pose, v)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; this.tex[k] = t; } return this.tex[k]; }
+  dress(id) { // cambia todo lo que depende del tema
+    const t = this.th = T.themes[id]; this.id = id; T.art.dress(id); this.clearBugs(); for (const k in this.tex) this.tex[k].dispose(); this.tex = {};
+    this.ducks.geometry = geo(id, 'd');
+    this.guards.forEach((s, i) => { const q = t.guard(kit, i), f = q.face; s.m.geometry.dispose(); s.m.geometry = merge(q.parts); s.st = f; s.face = ''; s.p.scale.set(f.w, f.h, 1); s.p.position.set(0, f.y, f.z); s.p.rotation.x = f.tilt; });
+    const q = this.trig = t.trigger(kit); this.btnBase.geometry.dispose(); this.btnBase.geometry = merge(q.base); this.btnCap.geometry.dispose(); this.btnCap.geometry = merge(q.cap); this.btnCap.position.y = q.y;
+  }
+  bugGeo(b) { return b.alt ? geo(this.id, 's', this.pal.bug) : geo(this.id, b.k, this.pal.bug); }
+  // miniatura de un modelo, para las tarjetas
+  thumb(id, kind, color, zoom) {
+    const k = id + kind + (color || ''); this.thumbs = this.thumbs || {}; if (this.thumbs[k]) return this.thumbs[k];
+    const n = 256; if (!this.ts) { const s = this.ts = new THREE.Scene(); s.add(new THREE.HemisphereLight('#ffffff', '#cbb8d8', .66)); const d = new THREE.DirectionalLight('#fff', .6); d.position.set(-4, 9, 5); s.add(d); this.tm = new THREE.Mesh(new THREE.BufferGeometry(), this.vmat()); s.add(this.tm); this.tc = new THREE.PerspectiveCamera(20, 1, .1, 40); this.rt = new THREE.WebGLRenderTarget(n, n); }
+    const g = geo(id, kind, color), b = g.boundingSphere, R = this.R, cc = new THREE.Color(), al = R.getClearAlpha(); this.tm.geometry = g; this.tc.position.set(b.center.x, b.center.y + b.radius * 3.6, b.center.z + b.radius * 5.4 * (zoom || 1)); this.tc.lookAt(b.center); R.getClearColor(cc); R.setClearColor(0, 0); R.setRenderTarget(this.rt); R.clear(); R.render(this.ts, this.tc);
+    const px = new Uint8Array(n * n * 4); R.readRenderTargetPixels(this.rt, 0, 0, n, n, px); R.setRenderTarget(null); R.setClearColor(cc, al);
+    if (!World.lut) World.lut = Uint8Array.from({ length: 256 }, (_, i) => { const c = i / 255; return Math.round(255 * (c < .0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - .055)); });
+    const a = document.createElement('canvas'); a.width = a.height = n; const x = a.getContext('2d'), im = x.createImageData(n, n), L = World.lut; for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const p = ((n - 1 - y) * n + i) * 4, q = (y * n + i) * 4; for (let j = 0; j < 3; j++) im.data[q + j] = L[px[p + j]]; im.data[q + 3] = px[p + 3]; } x.putImageData(im, 0, 0);
+    const o = document.createElement('canvas'); o.width = o.height = n / 2; const y = o.getContext('2d'); y.drawImage(a, 0, 0, n / 2, n / 2); return this.thumbs[k] = o;
+  }
+  titoTex(pose, v) { const k = pose + v; if (!this.tex[k]) { const t = new THREE.CanvasTexture(T.art.tito(pose, v, this.id)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; this.tex[k] = t; } return this.tex[k]; }
   fx() {
     const n = this.pn = 170; this.pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#fff' }), n); this.pm.frustumCulled = false; this.pm.castShadow = false; this.scene.add(this.pm);
     this.ps = Array.from({ length: n }, () => ({ life: 0 })); this.pi = 0; const c = new THREE.Color('#fff'); for (let i = 0; i < n; i++) this.pm.setColorAt(i, c);
@@ -79,12 +87,13 @@ class World {
   }
   burst(x, y, z, color, n, sp) { const c = new THREE.Color(color); for (let i = 0; i < n; i++) { const p = this.ps[this.pi], a = Math.random() * 6.28, s = rand(.4, 1) * (sp || 5); Object.assign(p, { life: rand(.35, .75), t: 0, x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rand(2, 6), r: rand(0, 6), s: rand(.07, .17) }); this.pm.setColorAt(this.pi, c); this.pi = (this.pi + 1) % this.pn; } this.pm.instanceColor.needsUpdate = true; }
   ring(x, z, r, color, d) { const k = this.rings[this.ri]; this.ri = (this.ri + 1) % this.rings.length; k.t = 0; k.d = d || .4; k.r = r; k.m.position.set(x, .03, z); k.m.material.color.set(color || '#fff'); k.m.visible = true; }
-  theme(i) {
-    const p = this.pal = PAL[i % 5]; this.mRail.color.set(p.rail); this.mOut.color.set(p.out); this.scene.background.set(p.out); this.sun.color.set(p.sun); this.sun.intensity = p.dir; this.hemi.intensity = p.amb;
-    const x = this.floorC.getContext('2d'); for (let r = 0; r < 13; r++) for (let c = 0; c < 7; c++) { x.fillStyle = r < 11 && (r + c) % 2 ? p.alt : p.floor; x.fillRect(c * 16, r * 16, 16, 16); } this.floorT.needsUpdate = true;
+  theme(i) { // colores y escenario de cada etapa
+    const p = this.pal = this.th.pal[i % 5]; this.mOut.color.set(p.out); this.scene.background.set(p.out); this.sun.color.set(p.sun); this.sun.intensity = p.dir; this.hemi.intensity = p.amb;
+    this.walls.geometry.dispose(); this.walls.geometry = merge(this.th.walls(kit, p));
+    const x = this.floorC.getContext('2d'); x.globalAlpha = 1; if (this.th.floor) this.th.floor(x, p, 7, 13, 64); else for (let r = 0; r < 13; r++) for (let c = 0; c < 7; c++) { x.fillStyle = r < 11 && (r + c) % 2 ? p.alt : p.floor; x.fillRect(c * 64, r * 64, 64, 64); } this.floorT.needsUpdate = true; this.pk = null;
   }
   setSign(txt, num) {
-    const x = this.signC.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 150); x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = '700 48px Rubik, sans-serif'; const l = txt.split('\n'); l.forEach((s, i) => x.fillText(s, 190, 75 + (i - (l.length - 1) / 2) * 54));
+    const x = this.signC.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 150); x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = '700 48px Rubik, sans-serif'; const l = txt.split('\n'), lw = Math.max(...l.map(s => x.measureText(s).width)); if (lw > 436) x.font = `700 ${48 * 436 / lw}px Rubik, sans-serif`; l.forEach((s, i) => x.fillText(s, 190, 75 + (i - (l.length - 1) / 2) * 54));
     x.fillStyle = num === '0' ? '#E32B3A' : '#1C9C8C'; x.beginPath(); x.roundRect(14, 14, 150, 122, 22); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '900 92px Rubik, sans-serif'; x.fillText(num, 89, 82); this.signT.needsUpdate = true;
   }
   setPaint(a, b, op) { // texto grande en el piso
@@ -93,17 +102,23 @@ class World {
     let s = 420; x.font = `900 ${s}px Rubik, sans-serif`; const w = x.measureText(a).width; if (w > 720) { s *= 720 / w; x.font = `900 ${s}px Rubik, sans-serif`; } x.fillText(a, 384, b ? 330 : 400);
     if (b) { x.font = '700 104px Rubik, sans-serif'; x.fillText(b, 384, 330 + s * .5 + 70); } this.paintT.needsUpdate = true;
   }
-  drawServer(i, face, bad) {
-    const s = this.servers[i], k = face + bad; if (s.face === k) return; s.face = k; const x = s.c.getContext('2d'); x.clearRect(0, 0, 384, 160); x.fillStyle = bad ? '#4A3E63' : INK; x.beginPath(); x.roundRect(4, 4, 376, 152, 40); x.fill();
-    x.strokeStyle = x.fillStyle = bad ? '#FF8B7A' : face === 'scared' ? '#FFD166' : '#7CF0C0'; x.lineWidth = 13; x.lineCap = 'round';
+  drawFace(i, face, bad) {
+    const s = this.guards[i], k = face + bad; if (s.face === k) return; s.face = k; const x = s.c.getContext('2d'), f = s.st, scr = !!f.bg, scared = face === 'scared'; x.clearRect(0, 0, 384, 160); if (scr) { x.fillStyle = bad ? '#4A3E63' : f.bg; x.beginPath(); x.roundRect(4, 4, 376, 152, 40); x.fill(); }
+    const ink = bad ? f.bad : scared ? f.scared : f.ink, dx = scr ? 54 : 74; x.lineWidth = scr ? 13 : 15; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = ink;
     const L = (...p) => { x.beginPath(); p.forEach((q, j) => j ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); };
-    for (const c of [138, 246]) { if (bad) { L([c - 17, 44], [c + 17, 78]); L([c + 17, 44], [c - 17, 78]); } else { x.beginPath(); x.ellipse(c, 62, face === 'scared' ? 18 : 13, face === 'blink' ? 4 : face === 'scared' ? 22 : 19, 0, 0, 7); x.fill(); } }
-    x.beginPath(); if (bad) { x.arc(192, 134, 22, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); } else if (face === 'scared') { x.ellipse(192, 112, 14, 16, 0, 0, 7); x.fill(); } else { x.arc(192, 88, 30, .35, Math.PI - .35); x.stroke(); }
-    s.t.needsUpdate = true; s.m.material.color.set(bad ? '#8D819F' : '#F6F3FB');
+    for (const c of [192 - dx, 192 + dx]) {
+      if (bad && scr) { L([c - 17, 44], [c + 17, 78]); L([c + 17, 44], [c - 17, 78]); }
+      else if (bad) { x.beginPath(); x.arc(c, 48, 24, .35, Math.PI - .35); x.stroke(); x.fillStyle = '#7AD3F0'; x.beginPath(); x.ellipse(c + (c < 192 ? -10 : 10), 110, 12, 20, 0, 0, 7); x.fill(); x.lineWidth = 5; x.stroke(); x.lineWidth = 15; x.fillStyle = ink; }
+      else if (scared && !scr) { x.beginPath(); x.ellipse(c, 58, 32, 36, 0, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 9; x.stroke(); x.lineWidth = 15; x.fillStyle = ink; x.beginPath(); x.ellipse(c, 60, 11, 13, 0, 0, 7); x.fill(); }
+      else { x.beginPath(); x.ellipse(c, 62, scared ? 18 : scr ? 13 : 19, face === 'blink' ? 4 : scared ? 22 : scr ? 19 : 26, 0, 0, 7); x.fill(); if (!scr && face !== 'blink') { x.fillStyle = '#fff'; x.beginPath(); x.ellipse(c + 6, 52, 7, 8, 0, 0, 7); x.fill(); x.fillStyle = ink; } }
+      if (!scr && !bad) { x.fillStyle = 'rgba(236,84,82,.4)'; x.beginPath(); x.ellipse(c + (c < 192 ? -42 : 42), 100, 24, 14, 0, 0, 7); x.fill(); x.fillStyle = ink; }
+    }
+    x.beginPath(); if (bad) { x.arc(192, 134, 22, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); } else if (scared) { x.ellipse(192, 112, 14, 16, 0, 0, 7); x.fill(); } else { x.arc(192, 88, 30, .35, Math.PI - .35); x.stroke(); }
+    s.t.needsUpdate = true; s.m.material.color.set(bad ? '#9C93AE' : '#ffffff');
   }
   // ---------- bugs ----------
   bug(b, delay) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geo(b.k, this.pal.bug), this.vmat()); m.castShadow = true; m.receiveShadow = false; g.add(m); this.scene.add(g);
+    const g = new THREE.Group(), m = new THREE.Mesh(this.bugGeo(b), this.vmat()); m.castShadow = true; m.receiveShadow = false; g.add(m); this.scene.add(g);
     const v = { g, m, b, x: X(b.c) + (b.w - 1) / 2, z: Z(b.r) + (b.h - 1) / 2, y: 0, t: 0, dur: .45, delay: delay || 0, flash: 0, sq: 0, sv: 0, kx: 0, kz: 0, grow: 1, op: 1, ph: Math.random() * 6, gone: false };
     v.fx = v.x; v.fz = WALL_TOP - 2.2; v.tx = v.x; v.tz = v.z; v.h = 1.9; v.dur = .55; v.spawn = true; if (b.k === 'M') { v.fz = v.z; v.h = 9; v.drop = true; v.dur = .6; } if (b.k === 'm' || b.pop) { v.fz = v.z; v.pop = true; }
     g.position.set(v.fx, 0, v.fz); g.visible = false; this.views.set(b.id, v); return v;
@@ -129,10 +144,10 @@ class World {
       const p = (v.pop && v.t < 1 ? .4 + v.t * .6 : 1) * (b.w > 1 || b.k === 'X' || b.k === 'm' ? 1 : 1.13);
       v.g.position.set(v.x + v.kx, v.y + (pick ? .12 + Math.sin(t * 3 + v.ph) * .08 : 0), v.z + v.kz); v.g.scale.set((1 - v.sq * .5) * v.grow * p, (1 + v.sq + br) * v.grow * p, (1 - v.sq * .5) * v.grow * p); v.g.rotation.y = pick ? Math.sin(t * 1.4 + v.ph) * .5 : Math.sin(t * 1.1 + v.ph) * .07;
       v.flash = Math.max(0, v.flash - rdt * 9); const e = v.flash * .85; v.m.material.emissive.setRGB(e, e, e);
-      if (b.k === 'h') { v.op = damp(v.op, b.ghost ? .26 : 1, 10, dt); const tr = v.op < .97; if (v.m.material.transparent !== tr) { v.m.material.transparent = tr; v.m.material.needsUpdate = true; } v.m.material.opacity = v.op; v.m.castShadow = !b.ghost; }
+      if (b.k === 'h') { v.op = damp(v.op, b.ghost ? .26 : 1, 10, dt); const tr = v.op < .97; if (v.m.material.transparent !== tr) { v.m.material.transparent = tr; v.m.material.needsUpdate = true; } v.m.material.opacity = v.op; v.m.castShadow = !b.ghost; if (this.th.sink) v.g.position.y -= this.th.sink * (1 - v.op); }
     }
-    // servidores
-    this.servers.forEach((s, i) => { s.hop = Math.max(0, s.hop - rdt * 2.2); s.g.position.y = Math.abs(Math.sin(s.hop * 9)) * s.hop * .5; s.g.rotation.z = Math.sin(s.hop * 22) * s.hop * .12; const alive = G.servers[i]; this.drawServer(i, !alive ? 'x' : G.danger && G.danger[i] ? 'scared' : (t * .7 + i * 1.3) % 3.2 < .12 ? 'blink' : 'ok', !alive); if (!alive && Math.random() < rdt * 5) this.smoke(s.g.position.x + rand(-.6, .6), 6.2); });
+    // lo que se cuida
+    this.guards.forEach((s, i) => { s.hop = Math.max(0, s.hop - rdt * 2.2); s.g.position.y = Math.abs(Math.sin(s.hop * 9)) * s.hop * .5; s.g.rotation.z = Math.sin(s.hop * 22) * s.hop * .12; const alive = G.servers[i]; this.drawFace(i, !alive ? 'x' : G.danger && G.danger[i] ? 'scared' : (t * .7 + i * 1.3) % 3.2 < .12 ? 'blink' : 'ok', !alive); if (!alive && Math.random() < rdt * 5) this.smoke(s.g.position.x + rand(-.6, .6), 6.2); });
     // Tito
     const v = this.tv; v.sq += v.sv * rdt; v.sv += ((1 - v.sq) * 320 - v.sv * 13) * rdt; v.sq = clamp(v.sq, .5, 1.5);
     const boil = Math.floor(t * 5) % 2, round = v.pose === 'ball' || v.pose === 'joy', tm = this.tito;
@@ -151,7 +166,7 @@ class World {
     // cámara
     this.shake = Math.max(0, this.shake - rdt * 1.6); this.kick = damp(this.kick, 0, 9, rdt); const a = G.still ? 0 : this.shake * this.shake * .55; this.cam.position.copy(this.cp).add(new THREE.Vector3(rand(-a, a), rand(-a, a), -this.kick * .25));
   }
-  smoke(x, z) { const p = this.ps[this.pi]; Object.assign(p, { life: .9, t: 0, x, y: .7, z, vx: rand(-.4, .4), vz: rand(-.6, 0), vy: 5.4, r: rand(0, 6), s: rand(.1, .2) }); this.pm.setColorAt(this.pi, new THREE.Color('#4A3E63')); this.pm.instanceColor.needsUpdate = true; this.pi = (this.pi + 1) % this.pn; }
+  smoke(x, z) { const p = this.ps[this.pi]; Object.assign(p, { life: .9, t: 0, x, y: .7, z, vx: rand(-.4, .4), vz: rand(-.6, 0), vy: 5.4, r: rand(0, 6), s: rand(.1, .2) }); this.pm.setColorAt(this.pi, new THREE.Color(this.th.smoke || '#4A3E63')); this.pm.instanceColor.needsUpdate = true; this.pi = (this.pi + 1) % this.pn; }
   zap(b) { const v = this.views.get(b.id); if (!v) return; this.bolt.position.set(v.x, 4, v.z); this.bolt.scale.set(.1, 8, .1); this.boltT = .18; this.ring(v.x, v.z, 1.2); this.shake = Math.max(this.shake, .3); }
   drawDucks(list) { const dm = this.dm; let n = 0; for (const d of list) { if (n >= 48) break; dm.position.set(d.x, d.y || 0, d.z); dm.rotation.set(d.rx || 0, d.ry || 0, d.rz || 0); dm.scale.setScalar(d.s || .78); dm.updateMatrix(); this.ducks.setMatrixAt(n++, dm.matrix); } dm.rotation.set(0, 0, 0); this.ducks.count = n; this.ducks.instanceMatrix.needsUpdate = true; }
   drawAim(pts, t) {
@@ -187,5 +202,5 @@ class World {
   }
   render() { this.R.render(this.scene, this.cam); }
 }
-Object.assign(T, { World, PAL, util: { clamp, lerp, damp, rand } });
+Object.assign(T, { World, util: { clamp, lerp, damp, rand } });
 })(window);

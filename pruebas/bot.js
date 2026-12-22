@@ -2,7 +2,7 @@ const T=require('../js/sim.js');
 // bot: skill = nº de ángulos simulados; 1 = azar
 function fly(sim,a){sim.launch(Math.sin(a),-Math.cos(a));}
 function play(seed,skill,useRevert,o={}){
-  const s=new T.Sim(seed);const log=[];
+  const s=new T.Sim(seed,o.board||0);const log=[];
   let day=0;s.startDay(o.endless?4:0,!!o.endless);let turns=0,t=0;const hearts=[];
   if(o.endless){}
   for(let guard=0;guard<90000;guard++){
@@ -11,7 +11,7 @@ function play(seed,skill,useRevert,o={}){
       if(o.endless&&st.turn>300)break;
       let best=0,bs=-1e9;
       for(let i=0;i<skill;i++){const a=(Math.random()*2-1)*1.35;if(skill===1){best=a;break}
-        const c=new T.Sim(1);c.load(s.save());c.rng=Math.random;fly(c,a);let n=0;while(c.s.phase==='fly'&&n++<900)c.step(1/60);
+        const c=new T.Sim(1,o.board||0);c.load(s.save());c.rng=Math.random;fly(c,a);let n=0;while(c.s.phase==='fly'&&n++<900)c.step(1/60);
         const hp=q=>q.foes().reduce((m,b)=>m+Math.max(0,b.hp)*(1+b.r*.25),0);const sc=-hp(c)+c.s.ducks*4;if(sc>bs){bs=sc;best=a}}
       fly(s,best);turns++;
     }else if(st.phase==='pick'){s.choose(st.picks[Math.floor(Math.random()*st.picks.length)])}

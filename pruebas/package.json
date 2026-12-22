@@ -6,9 +6,10 @@
     "pagina": "bash correr.sh pagina.js",
     "apuntado": "bash correr.sh apuntado.js",
     "partida": "bash correr.sh partida.js",
+    "temas": "bash correr.sh temas.js",
     "capturas": "bash correr.sh capturas.js 390 844 2 inicio",
     "imagenes": "node imagenes.js",
-    "dificultad": "node dificultad.js \"-\""
+    "dificultad": "node dificultad.js"
   },
   "devDependencies": { "@napi-rs/canvas": "^1.2.1", "gl": "^8.1.6" }
 }

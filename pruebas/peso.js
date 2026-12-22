@@ -1,0 +1,2 @@
+// Triángulos de cada modelo, para que ningún tema pese mucho más que otro.
+const g=require('./entorno.js')(100,200,1,{},'programacion'),w=g.w;for(const t of Object.keys(TITO.themes)){const n=k=>Math.round(TITO.models.geo(t,k,'#123456').attributes.position.count/3/100)/10;g.useTheme(t);w.theme(0);console.log(t.padEnd(13),'miles:',[...'brhlnsXmMdc'].map(k=>k+' '+n(k)).join('  '),' escenario',Math.round(w.walls.geometry.attributes.position.count/300)/10)}process.exit()

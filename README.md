@@ -1,6 +1,15 @@
 # Tito: deploy en viernes
 
-Juego para el celular, en vertical y con un solo dedo. Es viernes, son las 18:00 y Tito acaba de hacer deploy. Apunta con el dedo y suelta para lanzarlo, junto con sus patitos de goma, contra los bugs antes de que lleguen a los servidores.
+Juego para el celular, en vertical y con un solo dedo. Al empezar pregunta qué te gusta más y todo el juego cambia: personajes, objetos, escenario, música y textos.
+
+| Tema | La historia | Qué cuidas | El jefe |
+| --- | --- | --- | --- |
+| Programación | Tito publicó su página un viernes | Tres servidores | El Monolito |
+| Jardinería | Usó abono milagroso y llegaron las plagas | Tres macetas | La Planta Carnívora |
+| Cocina | Abrió un restaurante sin saber cocinar | Tres platos | La Lasaña |
+| Mascotas | Cuida a un perro, un gato y un conejo | La siesta de los tres | La Aspiradora |
+| Fútbol | Inscribió al equipo del barrio en la copa | Tres porterías | El Autobús |
+| Música | Prometió un concierto sin ensayar | Tres altavoces | El Órgano |
 
 **Jugar:** https://abeligarzalabrada.github.io/tito-deploy-en-viernes/
 
@@ -8,10 +17,11 @@ Juego para el celular, en vertical y con un solo dedo. Es viernes, son las 18:00
 
 ## Cómo se juega
 
-- **Lanzar:** toca hacia donde quieras lanzar; la línea pasa por tu dedo. Suelta y Tito y los patitos rebotan contra los bugs. También funciona como resortera, tirando de Tito hacia atrás. Para cancelar, vuelve con el dedo a Tito.
-- **`git revert`:** toca la pantalla mientras vuelan para que regresen.
-- **`npm install`:** al subir de nivel eliges una mejora entre tres.
-- **Objetivo:** aguantar cinco días y vencer al Monolito. Después se abre la guardia infinita.
+- **Lanzar:** toca hacia donde quieras lanzar; la línea pasa por tu dedo. Suelta y Tito y su equipo rebotan contra todo lo que baja. También funciona como resortera, tirando de Tito hacia atrás. Para cancelar, vuelve con el dedo a Tito.
+- **Otra oportunidad:** toca la pantalla mientras vuelan para que regresen.
+- **Mejoras:** al subir de nivel eliges una entre tres.
+- **Objetivo:** pasar cinco etapas y vencer al jefe. Después se abre un modo infinito.
+- **Cambiar de tema:** en la portada o en la pausa. Cada tema guarda su propio avance.
 - **Con teclado:** flechas para apuntar y espacio para lanzar.
 
 El progreso se guarda solo en el navegador de cada persona. El juego no envía datos a ningún servidor.
@@ -32,13 +42,18 @@ Luego abre http://localhost:8000.
 | --- | --- |
 | `index.html`, `css/`, `manifest.webmanifest` | La página y sus datos para instalarla en el celular |
 | `js/sim.js` | Reglas del juego, sin dibujo. La dificultad está en `DAYS` y las mejoras en `MODS` |
-| `js/art.js` | Dibujos 2D de Tito y de Pepa |
-| `js/models.js`, `js/world.js` | Modelos y escena 3D. Los colores de cada día están en `PAL` |
+| `js/temas/*.js` | Un archivo por tema: textos, colores, música, modelos 3D y escenario |
+| `js/art.js` | Dibujos 2D de Tito y de Pepa, con la ropa de cada tema |
+| `js/models.js`, `js/world.js` | Piezas para armar modelos y la escena 3D |
 | `js/audio.js` | Música y efectos, generados por código |
 | `js/game.js` | Pantallas, textos y controles |
 | `js/main.js` | Arranque |
 | `vendor/`, `fuentes/`, `img/` | three.js, la fuente Rubik, los iconos y la portada |
 | `pruebas/` | Partidas automáticas y capturas, solo para desarrollar |
+
+## Agregar un tema
+
+Copia un archivo de `js/temas/`, cambia sus textos y modelos, súmalo a `ORDER` en `js/game.js` y a los scripts de `index.html`. `npm run temas` avisa si falta algo.
 
 ## Publicar cambios
 
@@ -53,8 +68,9 @@ cd pruebas
 npm install
 npm run partida     # juega una partida completa y avisa si algo falla
 npm run apuntado    # compara el dedo, la línea guía y el tiro real
+npm run temas       # revisa los seis temas y las partidas guardadas
 npm run capturas    # guarda imágenes en pruebas/capturas
-npm run dificultad  # mide cuántas partidas se ganan
+npm run dificultad  # mide cuántas partidas se ganan en cada tema
 npm run imagenes    # vuelve a generar los iconos y la portada
 ```
 

@@ -1,7 +1,7 @@
 {
   "name": "Tito: deploy en viernes",
   "short_name": "Tito",
-  "description": "Lanza a Tito y sus patitos de goma contra los bugs antes de que lleguen a producción.",
+  "description": "Elige lo que más te gusta y lanza a Tito a resolverlo: programación, jardinería, cocina, mascotas, fútbol o música.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

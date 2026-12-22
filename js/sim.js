@@ -8,42 +8,35 @@ const WALL_X = 3.5, WALL_TOP = -6.6, LINE = 5.0;   // LINE: donde se para Tito
 const SPEED = 15, R_TITO = 0.4, R_DUCK = 0.22;
 const STEP = 1 / 240;                              // paso fijo: la línea de puntería y el tiro usan la misma cuenta
 
-// b común · r race condition (2 filas) · h heisenbug (aparece y desaparece) · l memory leak (crece)
-// n N+1 (deja otro) · X legacy (indestructible) · d patito · c café
+// Las reglas son iguales en todos los temas; cada tema pone sus personajes (js/temas).
+// b común · r rápido (2 filas) · h aparece y desaparece · l crece · n deja otro (s)
+// X indestructible · d compañero nuevo · c golpe doble · M jefe, que se parte en m
 const DAYS = [
-  { name: 'Viernes', time: '18:00', hp: 3, grow: .5, open: 3, rows: [
+  { hp: 3, grow: .5, open: 3, rows: [
     '..b.b..', '.b.d.b.', '...b...', 'b..b..b', '.d...b.', '..bbb..', 'b.....b', '.bb.bb.' ] },
-  { name: 'Viernes', time: '23:00', hp: 11, grow: 1.1, open: 3, rows: [
+  { hp: 11, grow: 1.1, open: 3, rows: [
     'b..X..b', '.b.b.b.', '..r.d..', 'b.b.b.b', 'X.....X', '.r.b.r.', 'bb.d.bb', '..bXb..', 'r..b..r' ] },
-  { name: 'Sábado', time: '03:00', hp: 26, grow: 2, open: 4, rows: [
+  { hp: 26, grow: 2, open: 4, rows: [
     '.h.c.h.', 'b.b.b.b', '..hdh..', 'X.b.b.X', '.b.h.b.', 'r.b.b.r', 'h..c..h', '.bbdbb.', 'b.h.h.b', '..rbr..' ] },
-  { name: 'Domingo', time: '16:00', hp: 46, grow: 2.6, open: 4, rows: [
+  { hp: 46, grow: 2.6, open: 4, rows: [
     '..l.l..', 'b.n.n.b', '.d.X.c.', 'n.b.b.n', '.l.h.l.', 'bXb.bXb', 'r..n..r', '.b.l.b.', 'n.hdh.n', 'bb.c.bb', '.l.n.l.' ] },
-  { name: 'Lunes', time: '08:50', hp: 60, grow: 2, open: 2, boss: 1500, rows: [
+  { hp: 60, grow: 2, open: 2, boss: 1500, rows: [
     'b.....b', '.d...c.' ] }
 ];
-const NAMES = ['NullPointerException', 'off by one', 'undefined is not a function', 'falta un ;', 'zona horaria', 'CSS en Safari', 'caché vieja', 'error 404', 'variable global', 'typo en producción', 'timeout', 'console.log olvidado', 'fecha en string', 'index fuera de rango', 'NaN', '[object Object]', 'CORS', 'funciona solo en local', 'encoding raro', 'tabs y espacios'];
+const MODS = { duck: 9, coffee: 6, fork: 1, trycat: 4, log: 2, regex: 3, rmrf: 4, cron: 4, revert: 2, so: 3, sleep: 1, local: 1, backup: 9 }; // cuántas veces se puede elegir cada mejora
 
-const MODS = {
-  duck:   { n: 'patitos', d: 'Se unen 3 patitos de goma más.', max: 9 },
-  coffee: { n: 'cafe-doble', d: 'Tito pega con 2 puntos más.', max: 6 },
-  fork:   { n: 'fork', d: 'Un segundo Tito sale en espejo.', max: 1 },
-  trycat: { n: 'try-catch', d: 'Las primeras 3 caídas de cada tiro rebotan.', max: 4 },
-  log:    { n: 'console-log', d: 'Ves un rebote más al apuntar.', max: 2 },
-  regex:  { n: 'regex', d: 'Los patitos atraviesan 2 bugs. Nadie sabe por qué.', max: 3 },
-  rmrf:   { n: 'rm-rf', d: 'Cada bug que arreglas explota y daña a sus vecinos.', max: 4 },
-  cron:   { n: 'cron', d: 'Después de cada tiro, un rayo golpea a un bug al azar.', max: 4 },
-  revert: { n: 'revert-extra', d: 'Un git revert más en cada tiro.', max: 2 },
-  so:     { n: 'stack-overflow', d: 'Uno de cada 5 golpes pega triple. Código copiado.', max: 3 },
-  sleep:  { n: 'set-timeout', d: 'Cada 4 turnos los bugs se quedan quietos.', max: 1 },
-  local:  { n: 'en-mi-maquina', d: 'Cada día, el primer bug que llega no hace daño.', max: 1 },
-  backup: { n: 'backup', d: 'Revive un servidor de producción.', max: 9 }
-};
+// Mismas piezas por fila, en otro orden: cada tema tiene sus propios tableros, elegidos para que cuesten parecido (pruebas/dificultad.js).
+function arrange(p, seed, i) {
+  if (!seed) return p; const r = rngFrom(seed * 977 + i * 131), a = p.split(''), sym = a.every((k, c) => k === a[COLS - 1 - c]);
+  if (sym) { const h = [0, 1, 2]; for (let q = 2; q > 0; q--) { const j = Math.floor(r() * (q + 1)); [h[q], h[j]] = [h[j], h[q]]; } return [a[h[0]], a[h[1]], a[h[2]], a[3], a[h[2]], a[h[1]], a[h[0]]].join(''); }
+  for (let q = COLS - 1; q > 0; q--) { const j = Math.floor(r() * (q + 1)); [a[q], a[j]] = [a[j], a[q]]; } return a.join('');
+}
 
 function rngFrom(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 class Sim {
-  constructor(seed) {
+  constructor(seed, board) {
+    this.board = board || 0; // orden de los tableros (uno por tema)
     this.rng = rngFrom(seed || (Math.random() * 1e9) | 0);
     this.events = [];
     this.s = { day: 0, turn: 0, endless: false, rowI: 0, tx: 0, ducks: 2, mods: {}, servers: [1, 1, 1], xp: 0, need: 5, level: 0,
@@ -55,7 +48,7 @@ class Sim {
   pick(a) { return a[Math.floor(this.rng() * a.length)]; }
   dayInfo() {
     if (!this.s.endless) return DAYS[this.s.day];
-    return { name: 'Guardia', time: 'turno ' + (this.s.turn + 1), hp: 34 + this.s.turn * 3.2, grow: 0, open: 4, rows: null };
+    return { hp: 34 + this.s.turn * 3.2, grow: 0, open: 4, rows: null };
   }
 
   // ---------- días y filas ----------
@@ -69,7 +62,7 @@ class Sim {
   }
   rowPattern() {
     const s = this.s, d = this.dayInfo();
-    if (d.rows) return s.rowI < d.rows.length ? d.rows[s.rowI] : null;
+    if (d.rows) return s.rowI < d.rows.length ? arrange(d.rows[s.rowI], this.board, s.day * 20 + s.rowI) : null;
     // guardia infinita: filas al azar, cada vez más densas
     const p = Math.min(.68, .4 + s.turn * .006), bag = 'bbbbbrrhhlnnX', out = [];
     for (let c = 0; c < COLS; c++) out.push(this.rng() < p ? this.pick(bag) : '.');
@@ -84,17 +77,18 @@ class Sim {
     for (let c = 0; c < COLS; c++) { const k = p[c]; if (k !== '.' && !this.at(c, r)) this.add(k, c, r, base); }
     return true;
   }
-  add(k, c, r, base) {
+  add(k, c, r, base, alt) {
     const s = this.s, f = { b: 1, r: .7, h: .9, l: .7, n: .8, m: 1.6 }[k] || 0;
     const hp = k === 'X' || k === 'd' || k === 'c' ? 0 : Math.max(1, Math.round(base * f * (.8 + this.rng() * .45)));
-    const b = { id: s.id++, k, c, r, hp, max: hp, ghost: false, w: 1, h: 1, name: this.pick(NAMES) };
+    const b = { id: s.id++, k, c, r, hp, max: hp, ghost: false, w: 1, h: 1, name: Math.floor(this.rng() * 20) };
+    if (alt) b.alt = 1; // salió de otro: se dibuja distinto
     if (k === 'h') b.ghost = (c + r) % 2 === 0;
     s.bugs.push(b); this.emit('spawn', { b });
     if (!s.seen[k] && 'rhlnXdc'.includes(k)) { s.seen[k] = 1; this.emit('meet', { b, k }); }
     return b;
   }
   addBoss(hp) {
-    const s = this.s, b = { id: s.id++, k: 'M', c: 2, r: 1, hp, max: hp, w: 3, h: 2, ghost: false, name: 'El Monolito' };
+    const s = this.s, b = { id: s.id++, k: 'M', c: 2, r: 1, hp, max: hp, w: 3, h: 2, ghost: false, name: 0 };
     s.bugs.push(b); s.boss = b.id; this.emit('spawn', { b });
   }
   at(c, r, not) { return this.s.bugs.find(b => b !== not && b.k !== 'x' && c >= b.c && c < b.c + b.w && r >= b.r && r < b.r + b.h); }
@@ -195,12 +189,12 @@ class Sim {
   kill(g) {
     const s = this.s; g.dead = true; s.bugs = s.bugs.filter(b => b !== g); s.fixed++; s.xp++;
     this.emit('kill', { b: g, combo: this.combo, last: !this.foes().length && !this.moreRows() });
-    if (g.k === 'n') this.add('b', g.c, g.r, Math.max(1, g.max * .5));
+    if (g.k === 'n') this.add('b', g.c, g.r, Math.max(1, g.max * .5), true);
     const lv = this.mod('rmrf');
     if (lv) { this.emit('boom', { b: g }); for (const o of s.bugs.slice()) if (!'Xdc'.includes(o.k) && !o.ghost && o.c + o.w > g.c - 1 && o.c <= g.c + 1 && o.r + o.h > g.r - 1 && o.r <= g.r + 1 && o.id < s.id - 0) this.hurt(o, Math.max(1, Math.round(g.max * .16 * lv)), { boom: true }); }
   }
   split(g) {
-    // el monolito se convierte en microservicios (que es peor)
+    // el jefe se parte en pedazos (que es peor)
     const s = this.s, hp = g.hp; g.dead = true; s.bugs = s.bugs.filter(b => b !== g); s.boss = 0;
     this.emit('split', { b: g });
     let n = 0; const cells = [];
@@ -255,7 +249,7 @@ class Sim {
     else { s.phase = 'aim'; this.emit('ready', {}); }
   }
   offer() {
-    const s = this.s, pool = Object.keys(MODS).filter(k => k === 'backup' ? s.servers.some(v => !v) : this.mod(k) < MODS[k].max);
+    const s = this.s, pool = Object.keys(MODS).filter(k => k === 'backup' ? s.servers.some(v => !v) : this.mod(k) < MODS[k]);
     const out = []; if (s.level === 1) out.push('duck');
     while (out.length < 3 && pool.length) { const k = pool.splice(Math.floor(this.rng() * pool.length), 1)[0]; if (!out.includes(k)) out.push(k); }
     return out;
