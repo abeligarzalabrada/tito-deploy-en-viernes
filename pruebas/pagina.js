@@ -4,7 +4,7 @@ const src=fs.readFileSync(__dirname+'/../js/main.js','utf8');
 global.window=global;global.self=global;const L={};const on=(t,f)=>(L[t]=L[t]||[]).push(f);
 global.HTMLCanvasElement=createCanvas(1,1).constructor;global.HTMLImageElement=class{};global.localStorage={getItem:()=>null,setItem(){}};
 const gl=require('gl')(390,844,{preserveDrawingBuffer:true});const ti=gl.texImage2D.bind(gl);gl.texImage2D=(...a)=>{const c=a[5];if(a.length===6&&c&&c.getContext){const i=c.getContext('2d').getImageData(0,0,c.width,c.height);return ti(a[0],a[1],a[2],c.width,c.height,0,a[3],a[4],new Uint8Array(i.data.buffer))}return ti(...a)};
-const c={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext:t=>/webgl/.test(t)?(t==='webgl2'?null:gl):null},ui=createCanvas(1,1);ui.addEventListener=on;ui.setPointerCapture=()=>{};
+const c={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext:t=>/webgl/.test(t)?(t==='webgl2'?null:gl):null},ui=createCanvas(1,1);ui.addEventListener=on;ui.setPointerCapture=()=>{};ui.getBoundingClientRect=()=>({left:0,top:0,width:390,height:844});
 const E={c,ui,msg:{hidden:false},msgT:{},live:{},safe:{}};
 global.document={getElementById:i=>E[i],createElement:()=>createCanvas(2,2),createElementNS:()=>createCanvas(2,2),addEventListener:on,body:{}};
 global.addEventListener=on;global.getComputedStyle=()=>({paddingTop:'47px',paddingBottom:'34px'});global.innerWidth=390;global.innerHeight=844;global.devicePixelRatio=1;global.ResizeObserver=class{observe(){}};let raf;global.requestAnimationFrame=f=>{raf=f};console.warn=()=>{};

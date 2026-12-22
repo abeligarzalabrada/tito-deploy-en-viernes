@@ -6,14 +6,16 @@ const start = () => {
   if (!window.THREE || !window.TITO || !TITO.boot) return fail();
   const ui = $('ui'), game = TITO.boot({ canvas: $('c'), ui, fail, live: t => { $('live').textContent = t; } });
   if (!game) return;
-  const size = () => { const cs = getComputedStyle($('safe')); game.safe.t = parseFloat(cs.paddingTop) || 0; game.safe.b = parseFloat(cs.paddingBottom) || 0; game.resize(Math.max(240, innerWidth), Math.max(320, innerHeight), devicePixelRatio || 1); };
+  let VW = 1, VH = 1;
+  const size = () => { const cs = getComputedStyle($('safe')); game.safe.t = parseFloat(cs.paddingTop) || 0; game.safe.b = parseFloat(cs.paddingBottom) || 0; const r = ui.getBoundingClientRect(); game.resize(VW = Math.max(240, r.width), VH = Math.max(320, r.height), devicePixelRatio || 1); };
+  const at = e => { const r = ui.getBoundingClientRect(); return [(e.clientX - r.left) * VW / (r.width || 1), (e.clientY - r.top) * VH / (r.height || 1)]; }; // toque en las medidas del juego, aunque la barra del navegador cambie el alto
   size(); game.home(); $('msg').hidden = true;
-  const ro = new ResizeObserver(size); ro.observe(document.body);
+  const ro = new ResizeObserver(size); ro.observe(ui); addEventListener('resize', size);
   let pid = null;
-  ui.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; pid = e.pointerId; try { ui.setPointerCapture(pid); } catch (_) {} game.press(e.clientX, e.clientY); });
-  ui.addEventListener('pointermove', e => { if (e.pointerId === pid) game.moveTo(e.clientX, e.clientY); });
-  ui.addEventListener('pointerup', e => { if (e.pointerId === pid) { pid = null; game.moveTo(e.clientX, e.clientY); game.release(); TITO.audio.init(); } });
-  ui.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; game.release(true); } });
+  ui.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) { if (!e.isPrimary) return; game.release(true); } pid = e.pointerId; try { ui.setPointerCapture(pid); } catch (_) {} game.press(...at(e)); });
+  ui.addEventListener('pointermove', e => { if (e.pointerId === pid) game.moveTo(...at(e)); });
+  ui.addEventListener('pointerup', e => { if (e.pointerId === pid) { pid = null; game.moveTo(...at(e)); game.release(); TITO.audio.init(); } });
+  for (const t of ['pointercancel', 'lostpointercapture']) ui.addEventListener(t, e => { if (e.pointerId === pid) { pid = null; game.release(true); } });
   for (const t of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   addEventListener('keydown', e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'Enter', 'Escape', '1', '2', '3'].includes(e.key)) { e.preventDefault(); game.key(e.key); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { game.pause(); TITO.audio.pause(true); } else TITO.audio.pause(false); });

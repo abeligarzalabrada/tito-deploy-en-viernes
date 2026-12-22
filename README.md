@@ -1,6 +1,6 @@
 # Tito: deploy en viernes
 
-Juego para el celular, en vertical y con un solo dedo. Es viernes, son las 18:00 y Tito acaba de hacer deploy. Arrastra hacia atrás y suelta para lanzarlo, junto con sus patitos de goma, contra los bugs antes de que lleguen a los servidores.
+Juego para el celular, en vertical y con un solo dedo. Es viernes, son las 18:00 y Tito acaba de hacer deploy. Apunta con el dedo y suelta para lanzarlo, junto con sus patitos de goma, contra los bugs antes de que lleguen a los servidores.
 
 **Jugar:** https://abeligarzalabrada.github.io/tito-deploy-en-viernes/
 
@@ -8,7 +8,7 @@ Juego para el celular, en vertical y con un solo dedo. Es viernes, son las 18:00
 
 ## Cómo se juega
 
-- **Lanzar:** arrastra hacia atrás y suelta. Tito y los patitos rebotan contra los bugs.
+- **Lanzar:** toca hacia donde quieras lanzar; la línea pasa por tu dedo. Suelta y Tito y los patitos rebotan contra los bugs. También funciona como resortera, tirando de Tito hacia atrás. Para cancelar, vuelve con el dedo a Tito.
 - **`git revert`:** toca la pantalla mientras vuelan para que regresen.
 - **`npm install`:** al subir de nivel eliges una mejora entre tres.
 - **Objetivo:** aguantar cinco días y vencer al Monolito. Después se abre la guardia infinita.
@@ -52,6 +52,7 @@ Necesitan Node 22 y `xvfb` en Linux.
 cd pruebas
 npm install
 npm run partida     # juega una partida completa y avisa si algo falla
+npm run apuntado    # compara el dedo, la línea guía y el tiro real
 npm run capturas    # guarda imágenes en pruebas/capturas
 npm run dificultad  # mide cuántas partidas se ganan
 npm run imagenes    # vuelve a generar los iconos y la portada

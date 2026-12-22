@@ -5,6 +5,7 @@ const T = root.TITO, { Sim, DAYS, MODS, LINE, WALL_X, X, Z } = T, { clamp, lerp,
 const KEY = 'tito-lanzamiento-v1', still = !!(root.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const store = { sound: true, run: null, check: null, best: 0, won: false, tutA: false, tutR: false };
 try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (store.aim !== 2) { store.aim = 2; store.tutA = false; } // cambió la forma de apuntar: se enseña una vez más
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 
 const MEET = { r: ['Race condition', 'Avanza de a dos filas.'], h: ['Heisenbug', 'En un turno existe y en el otro no.'], l: ['Memory leak', 'Crece en cada turno. Arréglalo pronto.'], n: ['N + 1', 'Cuando lo arreglas, aparece otro.'], X: ['Código legacy', 'No se toca. Úsalo para rebotar.'], d: ['Patito de goma', 'Tócalo y se une a tu equipo.'], c: ['Café', 'Tito pega doble en este tiro.'] };
@@ -87,21 +88,36 @@ function boot(o) {
   const buzz = n => { try { if (store.sound && navigator.vibrate) navigator.vibrate(n); } catch (e) {} };
 
   // ---------- toque ----------
-  // Arrastra hacia atrás como resortera, o hacia adelante para apuntar directo.
-  function aimDir() {
-    if (!down || down.used || !down.aim) return null; const dx = down.x - down.sx, dy = down.y - down.sy, d = Math.hypot(dx, dy); if (d < 18) { if (d < 9) down.sign = 0; return null; }
-    if (!down.sign) down.sign = dy >= 0 ? -1 : 1; let ax = dx * down.sign, az = dy * down.sign; const a = clamp(Math.atan2(ax, -az), -1.38, 1.38); return { x: Math.sin(a), z: -Math.cos(a), pull: clamp(d / 130, .25, 1) };
+  // La línea pasa por el dedo. Si el dedo está detrás de Tito, funciona como resortera: sale justo al lado contrario.
+  const AMAX = 1.38, NEAR = .7;
+  function target() { // ángulo que pide el dedo ahora mismo, o null si está sobre Tito (así se cancela)
+    const d = down; if (!d || !d.aim) return null; const [gx, gz] = w.ground(d.x, d.y), rx = gx - S.tx, rz = gz - LINE, onTito = Math.abs(rx) < NEAR && rz > -1.5 && rz < .5;
+    if (!d.mode) {
+      if (d.from === undefined) d.from = onTito ? 'tito' : rz > 0 ? 'back' : 'field';
+      if (onTito) return null; const mx = d.x - d.sx, my = d.y - d.sy; d.mode = d.from === 'tito' ? (my > Math.abs(mx) * .35 ? -1 : 1) : d.from === 'back' ? -1 : 1;
+    }
+    if (d.mode < 0 && rz < -1.5) { d.mode = 1; d.side = 0; } else if (d.mode > 0 && d.from !== 'field' && rz > .6) { d.mode = -1; d.side = 0; }
+    if (Math.hypot(rx, rz) < NEAR) return null;
+    const ax = rx * d.mode, az = rz * d.mode; if (az < 0) d.side = Math.sign(ax) || 1; else if (!d.side) d.side = Math.sign(ax) || 1; // al bajar de la horizontal, la línea se queda de su lado
+    return { a: az < 0 ? clamp(Math.atan2(ax, -az), -AMAX, AMAX) : d.side * AMAX, pull: d.mode < 0 ? clamp(Math.hypot(rx, rz) / 1.6, .3, 1) : .55 };
+  }
+  function hint() { const u = (clock % 3) / 3, k = u < .15 ? 0 : u < .75 ? (1 - Math.cos((u - .15) / .6 * Math.PI)) / 2 : 1; return { x: S.tx + lerp(-1.7, 1.5, k), z: lerp(.2, -1.1, k), op: u > .88 ? (1 - u) / .12 : Math.min(1, u / .08) }; } // dedo del tutorial
+  function aimStep(dt) { // suaviza el temblor del dedo; lo que queda aquí es lo que se dibuja y lo que se lanza
+    const q = screen === 'play' && S.phase === 'aim' ? target() : null; if (down) down.t += dt; if (!q) { if (down) down.ang = null; return null; }
+    if (down.ang == null || Math.abs(q.a - down.ang) > .6) down.ang = q.a; else down.ang = damp(down.ang, q.a, clamp(9 + Math.abs(q.a - down.ang) * 260, 9, 60), dt);
+    down.pull = q.pull; return { x: Math.sin(down.ang), z: -Math.cos(down.ang), pull: q.pull };
   }
   function press(px, py) {
-    AU.init(); const b = btns.slice().reverse().find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); down = { x: px, y: py, sx: px, sy: py, btn: b || null, aim: false };
+    AU.init(); const b = btns.slice().reverse().find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); down = { x: px, y: py, sx: px, sy: py, btn: b || null, aim: false, t: 0, far: 0 };
     if (b) { AU.play('tap'); return; }
     if (screen === 'play') { if (toast && toast.t > .4) toast.t = Math.max(toast.t, toast.d - .2); if (S.phase === 'fly') { if (sim.revert()) pump(); } else if (S.phase === 'aim' || S.phase === 'enemy') down.aim = true; }
   }
-  function moveTo(px, py) { if (down) { down.x = px; down.y = py; } }
+  function moveTo(px, py) { if (down) { down.x = px; down.y = py; down.far = Math.max(down.far, Math.hypot(px - down.sx, py - down.sy)); } }
   function release(cancel) {
     const d = down; if (!d) return;
     if (d.btn) { down = null; const b = d.btn; if (!cancel && d.x >= b.x - 12 && d.x <= b.x + b.w + 12 && d.y >= b.y - 12 && d.y <= b.y + b.h + 12) b.fn(); return; }
-    const a = !cancel && screen === 'play' && S.phase === 'aim' && aimDir(); down = null; if (a) { sim.launch(a.x, a.z); pump(); }
+    const q = !cancel && screen === 'play' && S.phase === 'aim' && (d.t > .14 || d.far > 14) ? target() : null; down = null; if (!q) return;
+    const a = d.ang == null || Math.abs(q.a - d.ang) > .05 ? q.a : d.ang; sim.launch(Math.sin(a), -Math.cos(a)); pump();
   }
   let keyA = 0, keyOn = false;
   function key(k) {
@@ -123,20 +139,20 @@ function boot(o) {
     if (screen === 'play' || screen === 'pick' || screen === 'end') for (let i = 0; i < 3; i++) if (S.servers[i] && !G.servers[i]) G.servers[i] = 1;
     G.danger = [0, 0, 0]; for (const b of S.bugs) if (b.r + b.h >= 9 && !'Xdc'.includes(b.k)) G.danger[clamp(Math.floor((b.c + b.w / 2) / 7 * 3), 0, 2)] = 1; if (screen === 'title') G.danger = [0, 0, 0];
     // Tito
-    const v = w.tv, a = screen === 'play' && S.phase === 'aim' ? (aimDir() || (keyOn ? { x: Math.sin(keyA), z: -Math.cos(keyA), pull: .5 } : null)) : null; G.aiming = !!a; G.net = !!sim.mod('trycat');
+    const aimed = aimStep(rdt), v = w.tv, a = screen === 'play' && S.phase === 'aim' ? (aimed || (keyOn ? { x: Math.sin(keyA), z: -Math.cos(keyA), pull: .5 } : null)) : null; G.aiming = !!a; G.net = !!sim.mod('trycat');
     if (screen === 'play' || screen === 'pick' || screen === 'end' || screen === 'pause') {
-      if (S.phase === 'fly') { const b = tb; if (b) { v.x = b.x; v.z = b.z; v.y = damp(v.y, .18, 10, dt); v.rot -= (b.vx >= 0 ? 1 : -1) * dt * 11; w.drawTrail(dt > 0 ? [b.x, b.z] : w.tp[0]); } else { v.y = damp(v.y, 0, 14, rdt); w.drawTrail(null); } }
-      else { w.drawTrail(null); v.y = damp(v.y, 0, 14, rdt); if (a) { v.pose = 'aim'; v.x = damp(v.x, S.tx - a.x * a.pull * .75, 26, rdt); v.z = damp(v.z, LINE - a.z * a.pull * .62, 26, rdt); v.lean = -a.x * .25; } else { if (v.pose === 'aim') v.pose = 'idle'; v.x = damp(v.x, S.tx, 12, rdt); v.z = damp(v.z, LINE, 12, rdt); v.lean = damp(v.lean || 0, 0, 12, rdt); } }
+      if (S.phase === 'fly') { const b = tb; if (b) { v.x = b.dx; v.z = b.dz; v.y = damp(v.y, .18, 10, dt); v.rot -= (b.vx >= 0 ? 1 : -1) * dt * 11; w.drawTrail(dt > 0 ? [b.dx, b.dz] : w.tp[0]); } else { v.y = damp(v.y, 0, 14, rdt); w.drawTrail(null); } }
+      else { w.drawTrail(null); v.y = damp(v.y, 0, 14, rdt); if (a) { v.pose = 'aim'; v.x = damp(v.x, S.tx - a.x * a.pull * .7, 26, rdt); v.z = damp(v.z, LINE - a.z * a.pull * .7, 26, rdt); v.lean = -a.x * .25; } else { if (v.pose === 'aim') v.pose = 'idle'; v.x = damp(v.x, S.tx, 12, rdt); v.z = damp(v.z, LINE, 12, rdt); v.lean = damp(v.lean || 0, 0, 12, rdt); } }
       v.scale = damp(v.scale, 1, 7, rdt); if (v.pose === 'win') v.y = Math.abs(Math.sin(clock * 7)) * .4;
       if (w.btn.visible) { const k = Math.max(.001, w.btn.scale.x - rdt * 3); w.btn.scale.setScalar(k); if (k < .02) w.btn.visible = false; }
     }
-    const f2 = sim.bodies.find(b => b.fork); w.tito2.visible = !!f2; if (f2) { w.tito2.mesh.material.map = w.titoTex('ball', 0); w.tito2.position.set(f2.x, .8, f2.z); w.tito2.mesh.rotation.z = clock * 11; w.tito2.mesh.position.y = 0; w.tito2.mesh.scale.setScalar(.92); }
+    const f2 = sim.bodies.find(b => b.fork); w.tito2.visible = !!f2; if (f2) { w.tito2.mesh.material.map = w.titoTex('ball', 0); w.tito2.position.set(f2.dx, .8, f2.dz); w.tito2.mesh.rotation.z = clock * 11; w.tito2.mesh.position.y = 0; w.tito2.mesh.scale.setScalar(.92); }
     // patitos: vuelan con Tito y después vuelven caminando a su lado
-    const list = []; for (const b of sim.bodies) if (!b.tito) list.push({ x: b.x, z: b.z, y: .22, ry: Math.atan2(b.vx, b.vz), rx: 0, rz: Math.sin(b.t * 24) * .35, s: .95 });
+    const list = []; for (const b of sim.bodies) if (!b.tito) list.push({ x: b.dx, z: b.dz, y: .22, ry: Math.atan2(b.vx, b.vz), rx: 0, rz: Math.sin(b.t * 24) * .35, s: .95 });
     const flying = sim.bodies.filter(b => !b.tito).length + sim.queue.filter(q => !q.tito).length, rest = screen === 'title' || screen === 'deploy' ? 3 : Math.max(0, S.ducks - flying);
     for (let i = 0; i < Math.min(rest, 14); i++) { const k = w.flock[i] || (w.flock[i] = { x: 0, z: 7, d: 0 }); const side = i % 2 ? 1 : -1, n = Math.floor(i / 2); let hx = screen === 'title' || screen === 'deploy' ? [1.55, 2.35, .7][i] : S.tx + side * (.85 + n * .42), hz = screen === 'title' || screen === 'deploy' ? [3.7, 3.5, 3.9][i] : LINE + .02 + (n % 2) * .2; if (Math.abs(hx) > 3.3) { hx = S.tx - side * (.85 + (n + 2) * .42); hz -= .15; } hx = clamp(hx, -3.3, 3.3); const ex = hx - k.x, ez = hz - k.z, L = Math.hypot(ex, ez), m = Math.min(L, rdt * 9); if (L > .02) { k.x += ex / L * m; k.z += ez / L * m; k.d = Math.atan2(ex, ez); } else k.d = damp(k.d, Math.PI * .0 + side * -.25, 8, rdt); list.push({ x: k.x, z: k.z, y: L > .05 ? Math.abs(Math.sin(clock * 17 + i)) * .16 : Math.max(0, Math.sin(clock * 2.6 + i * 1.7) - .86) * .9, ry: k.d, rz: L > .05 ? Math.sin(clock * 17 + i) * .2 : 0, s: .9 }); }
     for (let i = rest; i < w.flock.length; i++) { const b = sim.bodies.filter(b => !b.tito)[i - rest]; w.flock[i].x = b ? b.x : S.tx; w.flock[i].z = b ? Math.min(b.z, LINE) : LINE; }
-    w.drawDucks(list); w.drawAim(a ? sim.preview(a.x, a.z) : null, clock);
+    w.drawDucks(list); const demo = !a && !store.tutA && !down && screen === 'play' && S.phase === 'aim' ? hint() : null; w.drawAim(a ? sim.preview(a.x, a.z) : demo ? sim.preview(demo.x - S.tx, demo.z - LINE) : null, clock);
     paintHold -= rdt; if (paintHold < 0) w.paintTo = 0;
     if (confetti > 0) { confetti -= rdt; if (Math.random() < rdt * 40) w.burst(rand(-3, 3), 2.5, rand(-5, 4), ['#FFC53D', '#1C9C8C', '#fff', '#F4604A', '#6A44A8'][Math.floor(Math.random() * 5)], 5, 4); }
     follow(rdt); w.update(dt, rdt, G); w.render(); draw(rdt, a);
@@ -171,9 +187,10 @@ function boot(o) {
       if (screen === 'play') {
         const tp = w.project(S.tx, 0, LINE);
         if (S.phase === 'fly' && sim.reverts > 0) { const teach = tutT > 0 && !store.tutR && tutT < 5 && sim.bodies.some(b => b.tito && b.vz > 0); if (teach) { x.fillStyle = 'rgba(35,25,58,.45)'; x.fillRect(0, 0, W, H); const pu = 1 + Math.sin(clock * 8) * .04; x.save(); x.translate(cx, H * .62); x.scale(pu, pu); text('Toca la pantalla', 0, -20, 32, '#fff', 'center', 900); x.restore(); text('git revert: todos vuelven a subir', cx, H * .62 + 20, 18, '#fff', 'center', 500, W - 40); } else if (store.tutR) { const s = 'Toca: git revert' + (sim.reverts > 1 ? ' ×' + sim.reverts : ''); font(16, 700); const m = x.measureText(s).width + 32, y = Math.min(H - safe.b - 26, w.project(0, 0, 6.9)[1] + 26); box(cx - m / 2, y - 18, m, 36, 18, 'rgba(35,25,58,.55)'); text(s, cx, y + 1, 16, '#7CF0C0', 'center', 700); } }
-        if (S.phase === 'aim' && !store.tutA && !a) { // mano que enseña a lanzar
-          const u = (clock % 2.2) / 2.2, k = u < .2 ? 0 : u < .7 ? ease((u - .2) / .5) : 1, hx = tp[0] + 10 + k * 34, hy = tp[1] + 6 + k * 78; x.globalAlpha = u > .85 ? (1 - u) / .15 : 1; x.beginPath(); x.moveTo(tp[0] + 10, tp[1] + 6); x.lineTo(hx, hy); x.lineWidth = 8; x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.5)'; x.stroke(); x.beginPath(); x.arc(hx, hy, 19, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 4; x.strokeStyle = INK; x.stroke(); x.globalAlpha = 1;
-          const y = w.project(0, 0, 2.6)[1]; font(21, 800); const m = Math.min(W - 30, x.measureText('Arrastra hacia atrás y suelta').width + 40); box(cx - m / 2, y - 22, m, 44, 22, INK); text('Arrastra hacia atrás y suelta', cx, y + 1, 21, '#fff', 'center', 800, m - 28);
+        if (a && down && down.mode < 0) { const p = w.project(w.tv.x, .06, w.tv.z); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(down.x, down.y); x.lineWidth = 6; x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.4)'; x.stroke(); } // resortera: del dedo a Tito
+        if (S.phase === 'aim' && !store.tutA && !a && !down) { // mano que enseña a lanzar
+          const m0 = hint(), p = w.project(m0.x, .06, m0.z); x.globalAlpha = m0.op; x.beginPath(); x.arc(p[0], p[1], 19, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 4; x.strokeStyle = INK; x.stroke(); x.globalAlpha = 1;
+          const y = w.project(0, 0, 2.6)[1], s = 'Apunta con el dedo y suelta'; font(21, 800); const m = Math.min(W - 30, x.measureText(s).width + 40); box(cx - m / 2, y - 22, m, 44, 22, INK); text(s, cx, y + 1, 21, '#fff', 'center', 800, m - 28);
         }
         if (S.ducks > 14) text('×' + S.ducks, tp[0], tp[1] + 16, 15, '#fff', 'center', 800);
       }

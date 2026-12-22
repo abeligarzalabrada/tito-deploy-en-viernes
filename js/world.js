@@ -179,9 +179,12 @@ class World {
     const pitch = 1.02, dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)), look = new THREE.Vector3(0, 0, -.3), P = [[-3.85, .4, 6.9], [3.85, .4, 6.9], [-3.85, .4, -6.9], [3.85, .4, -6.9], [0, 2.0, -7.2]].map(p => new THREE.Vector3(...p));
     const box = d => { c.position.copy(look).addScaledVector(dir, d); c.lookAt(look); c.updateMatrixWorld(); c.updateProjectionMatrix(); let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (const p of P) { const q = p.clone().project(c), x = (q.x * .5 + .5) * W, y = (-q.y * .5 + .5) * H; a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); } return [a, b, e, f]; };
     let lo = 10, hi = 80; for (let i = 0; i < 30; i++) { const d = (lo + hi) / 2, [a, b, e, f] = box(d); if (b - a > W - 4 || f - e > H - top - bottom) lo = d; else hi = d; }
-    const [, , e, f] = box(hi); this.cp = c.position.clone(); const free = H - top - bottom - (f - e), want = top + free * .5; c.setViewOffset(W, H, 0, e - want, W, H); c.updateProjectionMatrix(); this.unit = (() => { const p = new THREE.Vector3(0, 0, 0).project(c), q = new THREE.Vector3(1, 0, 0).project(c); return (q.x - p.x) * W / 2; })();
+    const [, , e, f] = box(hi); this.cp = c.position.clone(); const free = H - top - bottom - (f - e), want = top + free * .5; c.setViewOffset(W, H, 0, e - want, W, H); c.updateProjectionMatrix(); (this.aimCam = c.clone()).updateMatrixWorld(); this.unit = (() => { const p = new THREE.Vector3(0, 0, 0).project(c), q = new THREE.Vector3(1, 0, 0).project(c); return (q.x - p.x) * W / 2; })();
   }
   project(x, y, z) { const v = (this._v || (this._v = new THREE.Vector3())).set(x, y, z).project(this.cam); return [(v.x * .5 + .5) * this.W, (-v.y * .5 + .5) * this.H]; }
+  ground(px, py) { // punto del piso que está debajo de un toque (sin contar el temblor de la cámara)
+    const c = this.aimCam, v = new THREE.Vector3(px / this.W * 2 - 1, 1 - py / this.H * 2, .5).unproject(c).sub(c.position), k = (.06 - c.position.y) / v.y; return [c.position.x + v.x * k, c.position.z + v.z * k];
+  }
   render() { this.R.render(this.scene, this.cam); }
 }
 Object.assign(T, { World, PAL, util: { clamp, lerp, damp, rand } });

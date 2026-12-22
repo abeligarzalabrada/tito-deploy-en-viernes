@@ -6,6 +6,7 @@ const COLS = 7, ROWS = 10;
 const X = c => c - 3, Z = r => r - 6;             // centro de cada celda
 const WALL_X = 3.5, WALL_TOP = -6.6, LINE = 5.0;   // LINE: donde se para Tito
 const SPEED = 15, R_TITO = 0.4, R_DUCK = 0.22;
+const STEP = 1 / 240;                              // paso fijo: la línea de puntería y el tiro usan la misma cuenta
 
 // b común · r race condition (2 filas) · h heisenbug (aparece y desaparece) · l memory leak (crece)
 // n N+1 (deja otro) · X legacy (indestructible) · d patito · c café
@@ -104,7 +105,7 @@ class Sim {
     const s = this.s; if (s.phase !== 'aim') return false;
     const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
     s.phase = 'fly'; s.launches++; this.combo = 0; this.t = 0; this.power = 1; this.reverts = 1 + this.mod('revert'); this.nets = 3 * this.mod('trycat');
-    this.landed = null; this.queue = [{ t: 0, tito: true, dx, dz }];
+    this.acc = 0; this.queue = [{ t: 0, tito: true, dx, dz }];
     if (this.mod('fork')) this.queue.push({ t: .06, tito: true, fork: true, dx: -dx, dz });
     for (let i = 0; i < s.ducks; i++) this.queue.push({ t: .09 + i * .075, dx, dz });
     this.x0 = s.tx; this.emit('launch', { dx, dz });
@@ -120,20 +121,17 @@ class Sim {
     const s = this.s;
     if (s.phase === 'enemy') { this.wait -= dt; if (this.wait <= 0) this.afterEnemy(); return; }
     if (s.phase !== 'fly') return;
-    this.t += dt;
-    while (this.queue.length && this.queue[0].t <= this.t) {
-      const q = this.queue.shift(), sp = SPEED;
-      const b = { id: s.id++, tito: !!q.tito, fork: !!q.fork, x: this.x0, z: LINE, vx: q.dx * sp, vz: q.dz * sp, r: q.tito ? R_TITO : R_DUCK, t: 0, last: 0, pierce: q.tito ? 0 : 2 * this.mod('regex'), hitT: 0, spin: 0 };
-      this.bodies.push(b); this.emit('body', { b });
-    }
-    const steps = Math.max(1, Math.ceil(SPEED * 1.6 * dt / .09)), h = dt / steps;
-    for (let i = this.bodies.length - 1; i >= 0; i--) {
-      const b = this.bodies[i];
-      for (let k = 0; k < steps; k++) if (this.move(b, h)) { this.bodies.splice(i, 1); break; }
-    }
+    for (this.acc += dt; this.acc >= STEP && s.phase === 'fly'; this.acc -= STEP) this.tick(STEP);
+    for (const b of this.bodies) { b.dx = b.x + b.vx * this.acc; b.dz = Math.min(LINE, b.z + b.vz * this.acc); } // dónde se dibuja
+  }
+  body(q) { return { id: this.s.id++, tito: !!q.tito, fork: !!q.fork, x: this.x0, z: LINE, dx: this.x0, dz: LINE, vx: q.dx * SPEED, vz: q.dz * SPEED, r: q.tito ? R_TITO : R_DUCK, t: 0, last: 0, pierce: q.tito ? 0 : 2 * this.mod('regex'), hitT: 0, spin: 0 }; }
+  tick(h) {
+    this.t += h;
+    while (this.queue.length && this.queue[0].t <= this.t) { const b = this.body(this.queue.shift()); this.bodies.push(b); this.emit('body', { b }); }
+    for (let i = this.bodies.length - 1; i >= 0; i--) if (this.move(this.bodies[i], h)) this.bodies.splice(i, 1);
     if (!this.bodies.length && !this.queue.length) this.endTurn();
   }
-  move(b, h) {
+  move(b, h, trace) { // con trace solo mide: anota los rebotes y no toca nada
     b.t += h;
     // si un tiro se alarga, acelera y cae un poco: nunca hay que esperar
     const k = b.t > 3 ? 1.5 : 1;
@@ -142,10 +140,11 @@ class Sim {
     if (Math.abs(b.vz) < SPEED * .14) { b.vz = (b.vz < 0 ? -1 : 1) * SPEED * .16; }
     b.x += b.vx * h * k; b.z += b.vz * h * k;
     const wx = WALL_X - b.r;
-    if (b.x < -wx) { b.x = -wx; b.vx = Math.abs(b.vx); b.last = 0; this.emit('wall', { b }); }
-    if (b.x > wx) { b.x = wx; b.vx = -Math.abs(b.vx); b.last = 0; this.emit('wall', { b }); }
-    if (b.z < WALL_TOP + b.r) { b.z = WALL_TOP + b.r; b.vz = Math.abs(b.vz); b.last = 0; this.emit('wall', { b }); }
+    if (b.x < -wx) { b.x = -wx; b.vx = Math.abs(b.vx); b.last = 0; if (trace) trace.push([b.x, b.z, null]); else this.emit('wall', { b }); }
+    if (b.x > wx) { b.x = wx; b.vx = -Math.abs(b.vx); b.last = 0; if (trace) trace.push([b.x, b.z, null]); else this.emit('wall', { b }); }
+    if (b.z < WALL_TOP + b.r) { b.z = WALL_TOP + b.r; b.vz = Math.abs(b.vz); b.last = 0; if (trace) trace.push([b.x, b.z, null]); else this.emit('wall', { b }); }
     if (b.z > LINE && b.vz > 0) {
+      if (trace) return true;
       if (this.nets > 0) { this.nets--; b.z = LINE; b.vz = -Math.abs(b.vz); b.last = 0; b.t = Math.min(b.t, 2); this.emit('net', { b }); return false; }
       if (b.tito && !b.fork) { this.s.tx = Math.max(-3, Math.min(3, b.x)); }
       this.emit('fall', { b }); return true;
@@ -166,12 +165,12 @@ class Sim {
         if (d > b.r + rr) { if (b.through === g.id) b.through = 0; continue; }
         nx = dx / d; nz = dz / d; pen = b.r + rr - d;
       }
-      if (pickup) { this.take(g); continue; }
+      if (pickup) { if (!trace) this.take(g); continue; }
       if (b.through === g.id) continue;
       if (g.k !== 'X' && b.pierce > 0) { b.pierce--; b.through = g.id; this.strike(g, b, nx, nz); continue; }
       const vn = b.vx * nx + b.vz * nz;
       b.x += nx * (pen + .001); b.z += nz * (pen + .001);
-      if (vn < 0) { b.vx -= 2 * vn * nx; b.vz -= 2 * vn * nz; this.strike(g, b, nx, nz); }
+      if (vn < 0) { b.vx -= 2 * vn * nx; b.vz -= 2 * vn * nz; if (trace) trace.push([b.x, b.z, g]); else this.strike(g, b, nx, nz); }
     }
     return false;
   }
@@ -272,27 +271,9 @@ class Sim {
 
   // ---------- línea de puntería ----------
   preview(dx, dz) {
-    const n = Math.hypot(dx, dz) || 1, st = .06; let vx = dx / n, vz = dz / n, x = this.s.tx, z = LINE, left = 1 + this.mod('log'), pts = [[x, z]], len = 0;
-    const r = R_TITO, max = 11 + 6 * this.mod('log');
-    while (len < max) {
-      x += vx * st; z += vz * st; len += st; let hit = null;
-      if (Math.abs(x) > WALL_X - r) { x = Math.sign(x) * (WALL_X - r); hit = [-Math.sign(x), 0]; }
-      else if (z < WALL_TOP + r) hit = [0, 1];
-      else for (const g of this.s.bugs) {
-        if (g.ghost || g.k === 'd' || g.k === 'c') continue;
-        if (g.w > 1 || g.k === 'X' || g.k === 'm') {
-          const hw = g.w / 2 - .06, hh = g.h / 2 - .06, gx = X(g.c) + (g.w - 1) / 2, gz = Z(g.r) + (g.h - 1) / 2;
-          const ddx = x - Math.max(gx - hw, Math.min(gx + hw, x)), ddz = z - Math.max(gz - hh, Math.min(gz + hh, z)), d = Math.hypot(ddx, ddz);
-          if (d < r) { hit = d > 1e-5 ? [ddx / d, ddz / d, g] : [0, 1, g]; break; }
-        } else { const ddx = x - X(g.c), ddz = z - Z(g.r), d = Math.hypot(ddx, ddz); if (d < r + .43) { hit = [ddx / d, ddz / d, g]; break; } }
-      }
-      if (hit) {
-        pts.push([x, z, hit[2] || null]); if (left-- <= 0) return pts;
-        const vn = vx * hit[0] + vz * hit[1]; if (vn < 0) { vx -= 2 * vn * hit[0]; vz -= 2 * vn * hit[1]; } x += hit[0] * .02; z += hit[1] * .02;
-      }
-      if (z > LINE) break;
-    }
-    pts.push([x, z, null]); return pts;
+    const n = Math.hypot(dx, dz) || 1, lv = this.mod('log'), max = 11 + 6 * lv, b = { x: this.s.tx, z: LINE, vx: dx / n * SPEED, vz: dz / n * SPEED, r: R_TITO, t: 0, pierce: 0 }, pts = [[b.x, b.z, null]];
+    for (let len = 0; len < max; len += SPEED * STEP) { if (this.move(b, STEP, pts)) break; if (pts.length > 2 + lv) return pts; }
+    pts.push([b.x, b.z, null]); return pts;
   }
   save() { return JSON.parse(JSON.stringify(this.s)); }
   load(o) { this.s = JSON.parse(JSON.stringify(o)); this.bodies = []; this.queue = []; this.events = []; }

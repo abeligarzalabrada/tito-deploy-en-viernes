@@ -4,6 +4,7 @@
   "description": "Pruebas del juego sin navegador: solo hacen falta para desarrollar.",
   "scripts": {
     "pagina": "bash correr.sh pagina.js",
+    "apuntado": "bash correr.sh apuntado.js",
     "partida": "bash correr.sh partida.js",
     "capturas": "bash correr.sh capturas.js 390 844 2 inicio",
     "imagenes": "node imagenes.js",
