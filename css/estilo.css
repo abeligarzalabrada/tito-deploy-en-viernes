@@ -1,0 +1,11 @@
+@font-face{font-family:Rubik;src:url(../fuentes/rubik.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{color-scheme:light}
+html,body{height:100%;margin:0;overflow:hidden;background:#F27F58;overscroll-behavior:none}
+body{position:fixed;inset:0;font:500 17px Rubik,system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ui{touch-action:none;outline:none}
+#safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;gap:6px}
+#msg b{font-weight:900;font-size:64px;line-height:1.05}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}

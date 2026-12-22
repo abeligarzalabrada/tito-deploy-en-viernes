@@ -1,0 +1,16 @@
+{
+  "name": "Tito: deploy en viernes",
+  "short_name": "Tito",
+  "description": "Lanza a Tito y sus patitos de goma contra los bugs antes de que lleguen a producción.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F27F58",
+  "theme_color": "#F27F58",
+  "icons": [
+    { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

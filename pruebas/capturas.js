@@ -1,0 +1,2 @@
+const [,,W,H,d,m]=process.argv;const g=require('./entorno.js')(+W,+H,+d,m==='run'?{won:true,best:7,tutA:true,tutR:true,run:{day:2,turn:3}}:{});g.run(.8);const A=[g.shot('x')];if(m!=='run'){g.press(W/2,H-76);g.frame(.016);g.release();g.run(4);A.push(g.shot('y'))}
+const c=g.cc(W*A.length,+H),x=c.getContext('2d');A.forEach((s,i)=>x.drawImage(s,i*W,0,+W,+H));require('fs').writeFileSync(__dirname+'/capturas/pantalla_'+W+m+'.png',c.toBuffer('image/png'));
