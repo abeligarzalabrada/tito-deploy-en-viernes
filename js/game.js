@@ -218,9 +218,9 @@ function boot(o) {
       if (toast && screen === 'play') { toast.t += rdt; const u = toast.t, k = Math.min(back(u / .4), ease((toast.d - u) / .25)); if (u >= toast.d) toast = null; else { const tw = cw - 32, tx = cx - tw / 2, ind = toast.pepa ? 92 : 20; const n = wrap(toast.text, null, 0, 17, INK, tw - ind - 18, 22, 500), th = 44 + n * 22, ty = t0 + 62 - (1 - k) * 170; box(tx, ty + 5, tw, th, 20, 'rgba(35,25,58,.25)'); box(tx, ty, tw, th, 20, '#fff'); if (toast.pepa) { x.save(); x.beginPath(); x.rect(tx, ty - 40, 92, th + 40); x.clip(); x.drawImage(T.art.pepa(toast.pepa), tx + 2, ty + th - 88, 92, 92); x.restore(); } text(toast.title, tx + ind, ty + 23, 17, INK, 'left', 800); wrap(toast.text, tx + ind, ty + 46, 17, '#4B4163', tw - ind - 18, 22, 500); } }
     }
     if (screen === 'title') {
-      const u = titleT; const k = back(u / .5), s = logo(), ty = safe.t + Math.max(26, H * .035) + s * .25; x.save(); x.translate(cx, ty + s * .25); x.scale(k, k); text('Tito', 0, 0, s, '#fff', 'center', 900); x.restore(); text(TH.tag, cx, ty + s * .92, Math.min(25, W * .064, H * .036), '#fff', 'center', 700, W - 40);
+      const u = titleT; const k = back(u / .5), s = logo(), ty = safe.t + Math.max(26, H * .035) + s * .25; x.save(); x.translate(cx, ty + s * .25); x.scale(k, k); text('Tito', 0, 0, s, '#fff', 'center', 900); x.restore(); text('al rescate', cx, ty + s * .93, s * .36, '#fff', 'center', 800);
       { // acceso a la pregunta de los temas
-        const l = 'Cambiar de tema', q = Math.min(15.5, W * .042); font(q, 700); const m = x.measureText(l).width + 58, py = ty + s * .92 + Math.min(36, H * .045), on = down && down.btn && down.btn.id === 'tema'; box(cx - m / 2, py - 17, m, 34, 17, on ? 'rgba(35,25,58,.8)' : 'rgba(35,25,58,.55)');
+        const l = 'Cambiar de tema', q = Math.min(15.5, W * .042); font(q, 700); const m = x.measureText(l).width + 58, py = ty + s * .93 + s * .22 + Math.min(26, H * .034), on = down && down.btn && down.btn.id === 'tema'; box(cx - m / 2, py - 17, m, 34, 17, on ? 'rgba(35,25,58,.8)' : 'rgba(35,25,58,.55)');
         for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(cx - m / 2 + 20 + (i % 2) * 10, py - 5 + (i >> 1) * 10, 3.8, 0, 7); x.fillStyle = ['#FFC53D', '#FF9DB8', '#7CF0C0', '#fff'][i]; x.fill(); }
         text(l, cx + 14, py + 1, q, '#fff', 'center', 700); btns.push({ x: cx - m / 2 - 6, y: py - 24, w: m + 12, h: 48, id: 'tema', fn: () => ask('title') });
       }
@@ -298,7 +298,7 @@ function boot(o) {
   }
   function resize(nw, nh, nd) { if (nw) { W = nw; H = nh; boot.d = nd; } DPR = Math.min(boot.d || 1, 2.5); const g = Math.min(boot.d || 1, [2, 1.5, 1][perf.low]); ui.width = Math.round(W * DPR); ui.height = Math.round(H * DPR); ins = insets(); w.resize(W, H, g, ins[0], ins[1]); }
   const logo = () => Math.min(98, W * .25, H * .125);
-  function insets() { return atHome() ? [safe.t + Math.max(26, H * .035) + logo() * 1.4 + Math.min(36, H * .045) + 10, safe.b + 116] : [safe.t + 66, safe.b + Math.max(20, H * .045)]; }
+  function insets() { return atHome() ? [safe.t + Math.max(26, H * .035) + logo() * 1.63 + Math.min(26, H * .034) + 10, safe.b + 116] : [safe.t + 66, safe.b + Math.max(20, H * .045)]; }
   let ins = [0, 0];
   function follow(rdt) { const q = insets(); if (Math.abs(q[0] - ins[0]) + Math.abs(q[1] - ins[1]) < .5) return; ins = [damp(ins[0], q[0], 7, rdt), damp(ins[1], q[1], 7, rdt)]; w.fit(ins[0], ins[1]); }
   w.btn.position.set(1.6, 0, .9);

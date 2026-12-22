@@ -1,4 +1,4 @@
-# Tito: deploy en viernes
+# Tito al rescate
 
 Juego para el celular, en vertical y con un solo dedo. Al empezar pregunta qué te gusta más y todo el juego cambia: personajes, objetos, escenario, música y textos.
 
@@ -13,7 +13,7 @@ Juego para el celular, en vertical y con un solo dedo. Al empezar pregunta qué 
 
 **Jugar:** https://abeligarzalabrada.github.io/tito-deploy-en-viernes/
 
-![Tito: deploy en viernes](img/portada.png)
+![Tito al rescate](img/portada.png)
 
 ## Cómo se juega
 
