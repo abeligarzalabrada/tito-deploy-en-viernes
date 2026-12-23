@@ -8,4 +8,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;gap:6px}
 #msg b{font-weight:900;font-size:64px;line-height:1.05}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#quien{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 5vh);transform:translateX(-50%);width:min(340px,calc(100% - 40px));display:grid;gap:10px;text-align:center}
+#quien label{font-weight:900;font-size:31px;line-height:1.08}
+#quien p{margin:0;font-size:16px;line-height:1.35}
+#quien input{font:700 22px Rubik,sans-serif;text-align:center;height:56px;border:0;border-radius:18px;padding:0 14px;background:#fff;color:#23193A;-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}
+#quien input::placeholder{color:#6F6685;font-weight:500}
+#quien input:focus-visible,#quien button:focus-visible{outline:4px solid #7CF0C0;outline-offset:2px}
+#quien button{font:800 20px Rubik,sans-serif;height:52px;border:0;border-radius:18px;background:#FFC53D;color:#23193A}
+#quien .no{background:none;color:#fff;font-weight:700;font-size:16px;height:44px}
+#quien small{font-size:14px;opacity:.85}
 [hidden]{display:none!important}

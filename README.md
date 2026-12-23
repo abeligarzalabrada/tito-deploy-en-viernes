@@ -17,6 +17,8 @@ Juego para el celular, en vertical y con un solo dedo. Al empezar pregunta qué 
 
 ## Cómo se juega
 
+- **Tu nombre:** al empezar, Tito pregunta cómo quieres que te llame y te habla por ese nombre en toda la historia.
+- **Lo nuevo se explica:** la primera vez que aparece algo, la cámara se acerca y una animación corta muestra qué hace. Los diálogos esperan a que toques, y se pueden saltar.
 - **Lanzar:** toca hacia donde quieras lanzar; la línea pasa por tu dedo. Suelta y Tito y su equipo rebotan contra todo lo que baja. También funciona como resortera, tirando de Tito hacia atrás. Para cancelar, vuelve con el dedo a Tito.
 - **Otra oportunidad:** toca la pantalla mientras vuelan para que regresen.
 - **Mejoras:** al subir de nivel eliges una entre tres.
@@ -46,6 +48,8 @@ Luego abre http://localhost:8000.
 | `js/art.js` | Dibujos 2D de Tito y de Pepa, con la ropa de cada tema |
 | `js/models.js`, `js/world.js` | Piezas para armar modelos y la escena 3D |
 | `js/audio.js` | Música y efectos, generados por código |
+| `js/guia.js` | Explicaciones con acercamiento y animación de cada cosa nueva |
+| `js/guardado.js` | Guarda el avance en dos lugares del dispositivo, por si uno falla |
 | `js/game.js` | Pantallas, textos y controles |
 | `js/main.js` | Arranque |
 | `vendor/`, `fuentes/`, `img/` | three.js, la fuente Rubik, los iconos y la portada |
@@ -69,6 +73,7 @@ npm install
 npm run partida     # juega una partida completa y avisa si algo falla
 npm run apuntado    # compara el dedo, la línea guía y el tiro real
 npm run temas       # revisa los seis temas y las partidas guardadas
+npm run dialogos    # revisa los diálogos, las explicaciones y que no se repitan
 npm run capturas    # guarda imágenes en pruebas/capturas
 npm run dificultad  # mide cuántas partidas se ganan en cada tema
 npm run imagenes    # vuelve a generar los iconos y la portada

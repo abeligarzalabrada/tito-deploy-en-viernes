@@ -131,8 +131,9 @@ class World {
 
   update(dt, rdt, G) {
     this.t += rdt; const t = this.t;
+    const L = this.lesson; // explicación abierta (guia.js)
     for (const v of this.views.values()) {
-      const b = v.b;
+      const b = v.b, q = L && L.v === v ? L : null, ghost = q && q.ghost !== null ? q.ghost : b.ghost;
       if (v.delay > 0) { v.delay -= dt; } else if (v.t < 1) {
         v.g.visible = true; v.t = Math.min(1, v.t + dt / v.dur); const u = v.t;
         if (v.drop) { v.x = v.tx; v.z = v.tz; v.y = 9 * (1 - u * u); if (u === 1) { this.shake = .5; this.ring(v.x, v.z, 3.2, '#fff', .5); this.burst(v.x, .2, v.z, '#fff', 18, 7); T.audio.play('crash'); v.sv = -8; } }
@@ -144,10 +145,12 @@ class World {
       const p = (v.pop && v.t < 1 ? .4 + v.t * .6 : 1) * (b.w > 1 || b.k === 'X' || b.k === 'm' ? 1 : 1.13);
       v.g.position.set(v.x + v.kx, v.y + (pick ? .12 + Math.sin(t * 3 + v.ph) * .08 : 0), v.z + v.kz); v.g.scale.set((1 - v.sq * .5) * v.grow * p, (1 + v.sq + br) * v.grow * p, (1 - v.sq * .5) * v.grow * p); v.g.rotation.y = pick ? Math.sin(t * 1.4 + v.ph) * .5 : Math.sin(t * 1.1 + v.ph) * .07;
       v.flash = Math.max(0, v.flash - rdt * 9); const e = v.flash * .85; v.m.material.emissive.setRGB(e, e, e);
-      if (b.k === 'h') { v.op = damp(v.op, b.ghost ? .26 : 1, 10, dt); const tr = v.op < .97; if (v.m.material.transparent !== tr) { v.m.material.transparent = tr; v.m.material.needsUpdate = true; } v.m.material.opacity = v.op; v.m.castShadow = !b.ghost; if (this.th.sink) v.g.position.y -= this.th.sink * (1 - v.op); }
+      v.hid = L && !q ? Math.min(1, (v.hid || 0) + rdt * 5) : v.hid ? Math.max(0, v.hid - rdt * 5) : 0; if (v.hid) v.g.scale.multiplyScalar(Math.max(.001, 1 - v.hid)); // durante una explicación solo queda lo que se explica
+      if (q) { v.g.position.x += q.dx; v.g.position.y += q.dy; v.g.position.z += q.dz; v.g.scale.multiplyScalar(q.hide ? .001 : q.s); }
+      if (b.k === 'h') { v.op = damp(v.op, ghost ? .26 : 1, 10, dt); const tr = v.op < .97; if (v.m.material.transparent !== tr) { v.m.material.transparent = tr; v.m.material.needsUpdate = true; } v.m.material.opacity = v.op; v.m.castShadow = !ghost; if (this.th.sink) v.g.position.y -= this.th.sink * (1 - v.op); }
     }
     // lo que se cuida
-    this.guards.forEach((s, i) => { s.hop = Math.max(0, s.hop - rdt * 2.2); s.g.position.y = Math.abs(Math.sin(s.hop * 9)) * s.hop * .5; s.g.rotation.z = Math.sin(s.hop * 22) * s.hop * .12; const alive = G.servers[i]; this.drawFace(i, !alive ? 'x' : G.danger && G.danger[i] ? 'scared' : (t * .7 + i * 1.3) % 3.2 < .12 ? 'blink' : 'ok', !alive); if (!alive && Math.random() < rdt * 5) this.smoke(s.g.position.x + rand(-.6, .6), 6.2); });
+    this.guards.forEach((s, i) => { s.hop = Math.max(0, s.hop - rdt * 2.2); s.g.position.y = Math.abs(Math.sin(s.hop * 9)) * s.hop * .5; s.g.rotation.z = Math.sin(s.hop * 22) * s.hop * .12; const alive = G.servers[i] && !(L && L.hurt === i); this.drawFace(i, !alive ? 'x' : G.danger && G.danger[i] ? 'scared' : (t * .7 + i * 1.3) % 3.2 < .12 ? 'blink' : 'ok', !alive); if (!alive && Math.random() < rdt * 5) this.smoke(s.g.position.x + rand(-.6, .6), 6.2); });
     // Tito
     const v = this.tv; v.sq += v.sv * rdt; v.sv += ((1 - v.sq) * 320 - v.sv * 13) * rdt; v.sq = clamp(v.sq, .5, 1.5);
     const boil = Math.floor(t * 5) % 2, round = v.pose === 'ball' || v.pose === 'joy', tm = this.tito;
@@ -165,6 +168,7 @@ class World {
     this.paintM.opacity = damp(this.paintM.opacity, this.paintTo, 9, rdt); this.boltT -= rdt; this.bolt.visible = this.boltT > 0; if (this.bolt.visible) this.bolt.scale.x = this.bolt.scale.z = .1 * this.boltT / .18 + .02;
     // cámara
     this.shake = Math.max(0, this.shake - rdt * 1.6); this.kick = damp(this.kick, 0, 9, rdt); const a = G.still ? 0 : this.shake * this.shake * .55; this.cam.position.copy(this.cp).add(new THREE.Vector3(rand(-a, a), rand(-a, a), -this.kick * .25));
+    this.zoomStep(rdt, G.still);
   }
   smoke(x, z) { const p = this.ps[this.pi]; Object.assign(p, { life: .9, t: 0, x, y: .7, z, vx: rand(-.4, .4), vz: rand(-.6, 0), vy: 5.4, r: rand(0, 6), s: rand(.1, .2) }); this.pm.setColorAt(this.pi, new THREE.Color(this.th.smoke || '#4A3E63')); this.pm.instanceColor.needsUpdate = true; this.pi = (this.pi + 1) % this.pn; }
   zap(b) { const v = this.views.get(b.id); if (!v) return; this.bolt.position.set(v.x, 4, v.z); this.bolt.scale.set(.1, 8, .1); this.boltT = .18; this.ring(v.x, v.z, 1.2); this.shake = Math.max(this.shake, .3); }
@@ -194,11 +198,20 @@ class World {
     const pitch = 1.02, dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)), look = new THREE.Vector3(0, 0, -.3), P = [[-3.85, .4, 6.9], [3.85, .4, 6.9], [-3.85, .4, -6.9], [3.85, .4, -6.9], [0, 2.0, -7.2]].map(p => new THREE.Vector3(...p));
     const box = d => { c.position.copy(look).addScaledVector(dir, d); c.lookAt(look); c.updateMatrixWorld(); c.updateProjectionMatrix(); let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (const p of P) { const q = p.clone().project(c), x = (q.x * .5 + .5) * W, y = (-q.y * .5 + .5) * H; a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); } return [a, b, e, f]; };
     let lo = 10, hi = 80; for (let i = 0; i < 30; i++) { const d = (lo + hi) / 2, [a, b, e, f] = box(d); if (b - a > W - 4 || f - e > H - top - bottom) lo = d; else hi = d; }
-    const [, , e, f] = box(hi); this.cp = c.position.clone(); const free = H - top - bottom - (f - e), want = top + free * .5; c.setViewOffset(W, H, 0, e - want, W, H); c.updateProjectionMatrix(); (this.aimCam = c.clone()).updateMatrixWorld(); this.unit = (() => { const p = new THREE.Vector3(0, 0, 0).project(c), q = new THREE.Vector3(1, 0, 0).project(c); return (q.x - p.x) * W / 2; })();
+    const [, , e, f] = box(hi); this.cp = c.position.clone(); const free = H - top - bottom - (f - e), want = top + free * .5; this.off = e - want; this.zoom = 1; c.setViewOffset(W, H, 0, this.off, W, H); c.updateProjectionMatrix(); (this.aimCam = c.clone()).updateMatrixWorld(); this.unit = (() => { const p = new THREE.Vector3(0, 0, 0).project(c), q = new THREE.Vector3(1, 0, 0).project(c); return (q.x - p.x) * W / 2; })();
   }
   project(x, y, z) { const v = (this._v || (this._v = new THREE.Vector3())).set(x, y, z).project(this.cam); return [(v.x * .5 + .5) * this.W, (-v.y * .5 + .5) * this.H]; }
   ground(px, py) { // punto del piso que está debajo de un toque (sin contar el temblor de la cámara)
     const c = this.aimCam, v = new THREE.Vector3(px / this.W * 2 - 1, 1 - py / this.H * 2, .5).unproject(c).sub(c.position), k = (.06 - c.position.y) / v.y; return [c.position.x + v.x * k, c.position.z + v.z * k];
+  }
+  // Acercamiento: q = { x, y, z, Z, py } es el punto que se mira, cuánto se agranda y a qué altura de la pantalla queda. null = volver.
+  focus(q) { this.fq = q; if (q && !(this.fu > .3)) this.fc = Object.assign({}, q); }
+  zoomStep(dt, still) {
+    const q = this.fq; this.fu = still ? (q ? 1 : 0) : damp(this.fu || 0, q ? 1 : 0, 5.5, dt); const c = this.fc;
+    if (!c || (!q && this.fu < .004)) { if (this.zoom !== 1) { this.zoom = 1; this.fc = null; this.fu = 0; this.cam.setViewOffset(this.W, this.H, 0, this.off, this.W, this.H); } return; }
+    if (q) for (const k of ['x', 'y', 'z', 'Z', 'py']) c[k] = still ? q[k] : damp(c[k], q[k], 7, dt);
+    const u = this.fu, W = this.W, H = this.H, p = (this._f || (this._f = new THREE.Vector3())).set(c.x, c.y, c.z).project(this.aimCam), bx = (p.x * .5 + .5) * W, by = (-p.y * .5 + .5) * H, Z = this.zoom = 1 + (c.Z - 1) * u;
+    this.cam.setViewOffset(W, H, bx - lerp(bx, W / 2, u) / Z, by + this.off - lerp(by, c.py, u) / Z, W / Z, H / Z);
   }
   render() { this.R.render(this.scene, this.cam); }
 }
